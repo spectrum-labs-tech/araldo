@@ -6,11 +6,15 @@
 </div>
 <p class="text-sm text-muted">Each brand's images and videos, in this mode. Media added here is kept until you delete it; media uploaded for a post is deleted a day after nothing uses it. Use an image in a newsletter as <code>![what it shows](media_…)</code>, or choose it as a brand's logo.</p>
 
-<form method="get" action="/media" class="mb-4 flex flex-wrap items-end gap-3">
+<form method="get" action="/media" class="mb-4 flex flex-wrap items-end gap-3" role="search">
+  <label class="min-w-0 grow">Search
+    <input type="search" name="q" value="{{$d.Query}}" maxlength="200" placeholder="Words in the file name or alt text"></label>
   <label>Brand
     {{template "brandSelect" (brandOptions $d.Brands $d.Brand "All brands")}}</label>
+  <label>Kind
+    <select name="kind"><option value="">Images and videos</option><option value="image" {{if eq $d.Kind "image"}}selected{{end}}>Images</option><option value="video" {{if eq $d.Kind "video"}}selected{{end}}>Videos</option></select></label>
   <button>Filter</button>
-  {{if $d.Brand}}<a class="btn" href="/media">Clear</a>{{end}}
+  {{if $d.Filtered}}<a class="btn" href="/media">Clear</a>{{end}}
 </form>
 
 {{if $d.Items}}
@@ -28,6 +32,6 @@
 </ul>
 {{with $d.Older}}<p class="mt-4"><a href="{{.}}">Older</a></p>{{end}}
 {{else}}
-<p class="text-muted">No media{{if $d.Brand}} for this brand{{end}} yet.{{if $d.CanWrite}} <a href="/media/new{{with $d.Brand}}?brand={{.}}{{end}}">Add an image</a>.{{end}}</p>
+<p class="text-muted">{{if $d.Filtered}}No media matches. <a href="/media">Clear the filters</a>.{{else}}No media yet.{{end}}{{if $d.CanWrite}} <a href="/media/new{{with $d.Brand}}?brand={{.}}{{end}}">Add an image</a>.{{end}}</p>
 {{end}}
 {{end}}

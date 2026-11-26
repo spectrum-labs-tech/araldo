@@ -173,3 +173,54 @@ func TestEmailThemeLogoUpload(t *testing.T) {
 		t.Fatalf("an empty file input stored %d media", len(list))
 	}
 }
+
+// The library searches file names and alt text, and filters by kind,
+// keeping the filters on the link to older media.
+func TestMediaLibraryFilters(t *testing.T) {
+	t.Parallel()
+	d := newDash(t)
+	ctx := t.Context()
+	for _, in := range []core.MediaInput{
+		{Filename: "logo-dark.png", Alt: "The logo on black"},
+		{Filename: "hero.png", Alt: "A rifle on a bench"},
+	} {
+		in.BrandID, in.Data, in.Keep = d.brand.ID, pngBytes(t, 12, 12), true
+		if _, err := d.s.CreateMedia(ctx, d.owner, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(path string) (int, string) {
+		t.Helper()
+		rec := d.send(httptest.NewRequest(http.MethodGet, path, nil))
+		return rec.Code, rec.Body.String()
+	}
+	for _, tt := range []struct {
+		query      string
+		has, lacks []string
+	}{
+		{"", []string{"logo-dark.png", "hero.png"}, nil},
+		{"q=LOGO", []string{"logo-dark.png"}, []string{"hero.png"}},
+		{"q=bench", []string{"hero.png"}, []string{"logo-dark.png"}},
+		{"q=100%25", []string{"No media matches."}, []string{"hero.png"}},
+		{"kind=video", []string{"No media matches."}, []string{"hero.png"}},
+		{"kind=image&q=hero", []string{"hero.png"}, []string{"logo-dark.png"}},
+	} {
+		code, got := get("/media?" + tt.query)
+		if code != http.StatusOK {
+			t.Fatalf("%q: %d", tt.query, code)
+		}
+		for _, w := range tt.has {
+			if !strings.Contains(got, w) {
+				t.Errorf("%q lacks %q", tt.query, w)
+			}
+		}
+		for _, w := range tt.lacks {
+			if strings.Contains(got, w) {
+				t.Errorf("%q shows %q", tt.query, w)
+			}
+		}
+	}
+	if code, _ := get("/media?kind=audio"); code != http.StatusUnprocessableEntity {
+		t.Errorf("an unknown kind: %d", code)
+	}
+}

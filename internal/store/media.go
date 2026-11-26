@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -70,14 +71,23 @@ func (s *Store) MediaByIDs(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID
 // MediaFilter narrows a media listing.
 type MediaFilter struct {
 	BrandID *uuid.UUID
+	// Query matches words in the filename or alt text.
+	Query string
+	// Kind is "image" or "video"; empty for both.
+	Kind string
 }
 
 // MediaList lists media newest first.
 func (s *Store) MediaList(ctx context.Context, orgID uuid.UUID, livemode bool, f MediaFilter, page Page) ([]*model.Media, bool, error) {
-	where, order, extra := pageClause(page, "m.id", 4)
-	args := append([]any{orgID, livemode, f.BrandID}, extra...)
+	where, order, extra := pageClause(page, "m.id", 6)
+	pattern := ""
+	if q := strings.TrimSpace(f.Query); q != "" {
+		pattern = "%" + likeEscaper.Replace(q) + "%"
+	}
+	args := append([]any{orgID, livemode, f.BrandID, pattern, f.Kind}, extra...)
 	rows, err := s.q.Query(ctx, `SELECT `+mediaCols+` FROM media m WHERE m.org_id = $1 AND m.livemode = $2
-		AND ($3::uuid IS NULL OR m.brand_id = $3)`+where+order, args...)
+		AND ($3::uuid IS NULL OR m.brand_id = $3) AND ($4 = '' OR m.filename ILIKE $4 OR m.alt ILIKE $4)
+		AND ($5 = '' OR ($5 = 'video') = (m.content_type LIKE 'video/%'))`+where+order, args...)
 	if err != nil {
 		return nil, false, err
 	}

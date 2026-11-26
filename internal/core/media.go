@@ -257,6 +257,12 @@ func (s *Service) MediaList(ctx context.Context, a Actor, f MediaFilter, page st
 	if a.BrandID != nil {
 		f.BrandID = a.BrandID
 	}
+	if len(f.Query) > 200 {
+		return nil, false, apperr.Invalid("query_too_long", "q", "Search for at most 200 characters.")
+	}
+	if f.Kind != "" && f.Kind != "image" && f.Kind != "video" {
+		return nil, false, apperr.Invalid("kind_invalid", "kind", "Kind is image or video.")
+	}
 	return s.store.MediaList(ctx, a.OrgID, a.Livemode, f, page)
 }
 

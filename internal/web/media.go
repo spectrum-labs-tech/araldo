@@ -21,10 +21,12 @@ const mediaPageSize = 48
 
 // mediaLibraryData is the library: one page of media, filtered by brand.
 type mediaLibraryData struct {
-	Items    []*model.Media
-	Brands   []*model.Brand
-	Brand    string
-	CanWrite bool
+	Items  []*model.Media
+	Brands []*model.Brand
+	Brand  string
+	// Query and Kind are the search and the image or video filter.
+	Query, Kind string
+	CanWrite    bool
 	// BrandNames names each item's brand.
 	BrandNames map[string]string
 	// Older links the next page.
@@ -33,7 +35,7 @@ type mediaLibraryData struct {
 
 func (s *Server) mediaLibrary(c *reqCtx) error {
 	q := c.r.URL.Query()
-	d := &mediaLibraryData{Brand: q.Get("brand"), CanWrite: c.actor.Can(core.PermPostsWrite), BrandNames: map[string]string{}}
+	d := &mediaLibraryData{Brand: q.Get("brand"), Query: strings.TrimSpace(q.Get("q")), Kind: q.Get("kind"), CanWrite: c.actor.Can(core.PermPostsWrite), BrandNames: map[string]string{}}
 	var err error
 	if d.Brands, err = s.svc.Brands(c.ctx(), c.actor); err != nil {
 		return err
@@ -41,7 +43,7 @@ func (s *Server) mediaLibrary(c *reqCtx) error {
 	for _, b := range d.Brands {
 		d.BrandNames[id.Format(id.Brand, b.ID)] = b.Name
 	}
-	var f core.MediaFilter
+	f := core.MediaFilter{Query: d.Query, Kind: d.Kind}
 	if d.Brand != "" {
 		b, err := s.svc.ResolveBrand(c.ctx(), c.actor, d.Brand)
 		if err != nil {
@@ -60,13 +62,18 @@ func (s *Server) mediaLibrary(c *reqCtx) error {
 	d.Items = items
 	if more && len(items) > 0 {
 		v := url.Values{"starting_after": {id.Format(id.Media, items[len(items)-1].ID)}}
-		if d.Brand != "" {
-			v.Set("brand", d.Brand)
+		for k, val := range map[string]string{"brand": d.Brand, "q": d.Query, "kind": d.Kind} {
+			if val != "" {
+				v.Set(k, val)
+			}
 		}
 		d.Older = "/media?" + v.Encode()
 	}
 	return s.page(c, "media", "media", "Media", d)
 }
+
+// Filtered says a filter is set.
+func (d *mediaLibraryData) Filtered() bool { return d.Brand != "" || d.Query != "" || d.Kind != "" }
 
 // mediaNewData is the upload form.
 type mediaNewData struct {

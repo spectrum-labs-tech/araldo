@@ -315,13 +315,13 @@ func (s *Service) BaseURL() string { return s.cfg.BaseURL }
 const NotificationsPage = 50
 
 // Notifications lists a person's notifications, newest first, before a
-// time (nil for the newest).
-func (s *Service) Notifications(ctx context.Context, userID uuid.UUID, before *time.Time) ([]*model.Notification, error) {
+// time (nil for the newest), only unread ones if asked.
+func (s *Service) Notifications(ctx context.Context, userID uuid.UUID, before *time.Time, unreadOnly bool) ([]*model.Notification, error) {
 	var after *store.NotificationCursor
 	if before != nil {
 		after = &store.NotificationCursor{At: *before, ID: uuid.Nil} // strictly before: as the dashboard pages by time
 	}
-	return s.store.Notifications(ctx, userID, after, false, NotificationsPage)
+	return s.store.Notifications(ctx, userID, after, unreadOnly, NotificationsPage)
 }
 
 // ListNotifications lists the actor's notifications for the API: a

@@ -4,6 +4,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,7 +21,9 @@ import (
 
 type notificationsData struct {
 	Items []*model.Notification
-	// Older is the "before" of the next page, when there is one.
+	// Unread shows only notifications not yet read.
+	Unread bool
+	// Older links the next page, when there is one.
 	Older string
 }
 
@@ -33,13 +36,18 @@ func (s *Server) notificationsPage(c *reqCtx) error {
 		}
 		before = &t
 	}
-	items, err := s.svc.Notifications(c.ctx(), c.user.ID, before)
+	d := notificationsData{Unread: c.r.URL.Query().Get("show") == "unread"}
+	items, err := s.svc.Notifications(c.ctx(), c.user.ID, before, d.Unread)
 	if err != nil {
 		return err
 	}
-	d := notificationsData{Items: items}
+	d.Items = items
 	if len(items) == core.NotificationsPage {
-		d.Older = items[len(items)-1].CreatedAt.UTC().Format(time.RFC3339Nano)
+		v := url.Values{"before": {items[len(items)-1].CreatedAt.UTC().Format(time.RFC3339Nano)}}
+		if d.Unread {
+			v.Set("show", "unread")
+		}
+		d.Older = "/notifications?" + v.Encode()
 	}
 	return s.page(c, "notifications", "account", "Notifications", d)
 }

@@ -4,6 +4,12 @@
   <div class="flex flex-wrap gap-2"><a class="btn" href="/channels/apps">Developer apps</a> <a class="btn btn-primary" href="/channels/new">Connect a channel</a></div>
 </div>
 <p class="mb-4 text-muted">{{if .Livemode}}Live channels post to real accounts.{{else}}Test mode uses sandbox channels: each follows a real platform's rules but publishes nowhere.{{end}}</p>
+{{if gt (len .Data.BrandList) 1}}<form method="get" action="/channels" class="mb-4 flex flex-wrap items-end gap-3">
+  <label>Brand
+    {{template "brandSelect" (brandOptions .Data.BrandList .Data.Brand "All brands")}}</label>
+  <button>Filter</button>
+  {{if .Data.Brand}}<a class="btn" href="/channels">Clear</a>{{end}}
+</form>{{end}}
 {{if .Data.Channels}}
 <table>
   <thead><tr><th>Account</th><th>Platform</th><th>Brand</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -27,5 +33,5 @@
   {{end}}
   </tbody>
 </table>
-{{else}}<p class="text-muted">No channels yet.</p>{{end}}
+{{else}}<p class="text-muted">No channels{{if .Data.Brand}} for this brand{{end}} yet.</p>{{end}}
 {{end}}

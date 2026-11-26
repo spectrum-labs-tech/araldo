@@ -32,7 +32,7 @@ func member(t *testing.T, w *world, role model.Role) (*model.User, core.Actor) {
 // inbox lists a person's notifications of a type.
 func inbox(t *testing.T, w *world, userID uuid.UUID, typ string) []*model.Notification {
 	t.Helper()
-	all, err := w.s.Notifications(t.Context(), userID, nil)
+	all, err := w.s.Notifications(t.Context(), userID, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

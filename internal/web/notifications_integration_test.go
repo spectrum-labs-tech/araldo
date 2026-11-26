@@ -37,6 +37,9 @@ func TestNotificationsInTheDashboard(t *testing.T) {
 	if m == nil || !strings.Contains(page, `1<span class="sr-only"> unread</span>`) {
 		t.Fatalf("the inbox:\n%s", page)
 	}
+	if unread := d.send(httptest.NewRequest(http.MethodGet, "/notifications?show=unread", nil)).Body.String(); !strings.Contains(unread, m[1]) {
+		t.Fatalf("unread only, before opening it:\n%s", unread)
+	}
 	rec := d.send(httptest.NewRequest(http.MethodGet, "/notifications/"+m[1], nil))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account" {
 		t.Fatalf("opening it: %d to %q", rec.Code, rec.Header().Get("Location"))
@@ -44,6 +47,10 @@ func TestNotificationsInTheDashboard(t *testing.T) {
 	if page := d.send(httptest.NewRequest(http.MethodGet, "/notifications", nil)).Body.String(); strings.Contains(page, "sr-only\"> unread") ||
 		strings.Contains(page, "Unread: ") {
 		t.Fatal("still unread after opening it")
+	}
+	if unread := d.send(httptest.NewRequest(http.MethodGet, "/notifications?show=unread", nil)).Body.String(); strings.Contains(unread, m[1]) ||
+		!strings.Contains(unread, "Nothing unread.") {
+		t.Fatalf("unread only, after opening it:\n%s", unread)
 	}
 	if rec := d.send(httptest.NewRequest(http.MethodGet, "/notifications/00000000-0000-0000-0000-000000000000", nil)); rec.Code != http.StatusNotFound {
 		t.Fatalf("someone else's or no notification: %d", rec.Code)

@@ -1621,18 +1621,29 @@ func (s *Server) previewJSON(c *reqCtx) error {
 type channelsData struct {
 	Channels []*model.Channel
 	Brands   map[uuid.UUID]string
+	// BrandList and Brand are the brand filter's choices and choice.
+	BrandList []*model.Brand
+	Brand     string
 }
 
 func (s *Server) channels(c *reqCtx) error {
-	chs, err := s.svc.Channels(c.ctx(), c.actor, nil)
+	names, brands, err := s.brandNames(c)
 	if err != nil {
 		return err
 	}
-	names, _, err := s.brandNames(c)
-	if err != nil {
+	d := channelsData{Brands: names, BrandList: brands, Brand: c.r.URL.Query().Get("brand")}
+	var brandID *uuid.UUID
+	if d.Brand != "" {
+		b, err := s.svc.ResolveBrand(c.ctx(), c.actor, d.Brand)
+		if err != nil {
+			return err
+		}
+		brandID = &b.ID
+	}
+	if d.Channels, err = s.svc.Channels(c.ctx(), c.actor, brandID); err != nil {
 		return err
 	}
-	return s.page(c, "channels", "channels", "Channels", channelsData{Channels: chs, Brands: names})
+	return s.page(c, "channels", "channels", "Channels", d)
 }
 
 type channelForm struct {

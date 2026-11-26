@@ -1025,3 +1025,44 @@ func TestAuditLogPages(t *testing.T) {
 		t.Errorf("/org/audit (second page): %s", issue)
 	}
 }
+
+// With more than one brand, the channels list filters by brand.
+func TestChannelsFilterByBrand(t *testing.T) {
+	t.Parallel()
+	d := newDash(t)
+	ctx := t.Context()
+	get := func(path string) string {
+		t.Helper()
+		rec := d.send(httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d\n%s", path, rec.Code, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	if got := get("/channels"); strings.Contains(got, `action="/channels" class=`) {
+		t.Fatal("a brand filter with one brand")
+	}
+	other, err := d.s.CreateBrand(ctx, d.owner, core.BrandInput{Name: "Open B00KS " + uuid.NewString()[:6]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := d.s.ConnectChannel(ctx, d.owner, core.ConnectInput{BrandID: other.ID, Provider: platform.Sandbox, Fields: map[string]string{"emulates": "mastodon"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours, err := d.s.Channels(ctx, d.owner, &d.brand.ID)
+	if err != nil || len(ours) != 1 {
+		t.Fatalf("the dashboard brand's channels: %v, %v", ours, err)
+	}
+	all := get("/channels")
+	if !strings.Contains(all, id.Format(id.Channel, theirs.ID)) || !strings.Contains(all, id.Format(id.Channel, ours[0].ID)) {
+		t.Fatalf("all channels:\n%s", all)
+	}
+	got := get("/channels?brand=" + id.Format(id.Brand, other.ID))
+	if !strings.Contains(got, id.Format(id.Channel, theirs.ID)) || strings.Contains(got, id.Format(id.Channel, ours[0].ID)) {
+		t.Fatalf("one brand's channels:\n%s", got)
+	}
+	for _, issue := range a11yIssues(got, true) {
+		t.Errorf("/channels?brand=: %s", issue)
+	}
+}

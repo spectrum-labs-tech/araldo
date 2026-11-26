@@ -7,6 +7,10 @@
     <a class="btn" href="/notifications/settings">Settings</a>
   </div>
 </div>
+<nav class="choices mb-3" aria-label="Show notifications">
+  <a href="/notifications" class="chip" {{if not $d.Unread}}aria-current="true"{{end}}>All</a>
+  <a href="/notifications?show=unread" class="chip" {{if $d.Unread}}aria-current="true"{{end}}>Unread{{with .Unread}} <span class="chip-count">{{.}}</span>{{end}}</a>
+</nav>
 {{if $d.Items}}
 <ul class="card divide-y divide-line p-0">
   {{range $d.Items}}
@@ -17,7 +21,9 @@
   </li>
   {{end}}
 </ul>
-{{with $d.Older}}<nav class="pager" aria-label="Pages"><span></span><span><a class="btn" href="/notifications?before={{.}}" rel="next">Older notifications →</a></span></nav>{{end}}
+{{with $d.Older}}<nav class="pager" aria-label="Pages"><span></span><span><a class="btn" href="{{.}}" rel="next">Older notifications →</a></span></nav>{{end}}
+{{else if $d.Unread}}
+<p class="text-muted">Nothing unread. <a href="/notifications">See them all</a>.</p>
 {{else}}
 <p class="text-muted">Nothing yet. Araldo tells you here when something needs you: a post to approve, a channel to reconnect, a change to your account.</p>
 {{end}}

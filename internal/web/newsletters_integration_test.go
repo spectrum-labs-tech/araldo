@@ -199,8 +199,9 @@ func TestOverdueApprovalWarns(t *testing.T) {
 		ApprovalPolicy: model.ApprovalAll}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.s.ConnectMailAccount(ctx, d.owner, core.MailAccountInput{BrandID: d.brand.ID, Provider: email.Sandbox, FromName: "News",
-		FromEmail: "news@araldo.dev", DefaultAudiences: []string{"list-1"}}); err != nil {
+	ma, err := d.s.ConnectMailAccount(ctx, d.owner, core.MailAccountInput{BrandID: d.brand.ID, Provider: email.Sandbox, FromName: "News",
+		FromEmail: "news@araldo.dev", DefaultAudiences: []string{"list-1"}})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.s.SetEmailTheme(ctx, d.owner, d.brand.ID, core.EmailThemeInput{PostalAddress: "1 Main St"}); err != nil {
@@ -239,6 +240,29 @@ func TestOverdueApprovalWarns(t *testing.T) {
 	}
 	for _, issue := range a11yIssues(got, true) {
 		t.Errorf("%s (overdue): %s", path, issue)
+	}
+
+	// A sender disconnected since it was scheduled shows before approving,
+	// and approving is refused with the reason.
+	const check = "Check before it sends."
+	if strings.Contains(got, check) {
+		t.Fatalf("a ready issue warns:\n%s", got)
+	}
+	if err := d.st.SetMailAccountStatus(ctx, d.owner.OrgID, ma.ID, model.ConnectionNeedsReauth, "The provider refused the key."); err != nil {
+		t.Fatal(err)
+	}
+	if got = page(); !strings.Contains(got, check) || !strings.Contains(got, "needs connecting again") {
+		t.Fatalf("a disconnected sender:\n%s", got)
+	}
+	for _, issue := range a11yIssues(got, true) {
+		t.Errorf("%s (not ready): %s", path, issue)
+	}
+	form := url.Values{"csrf": {d.login.Session.CSRFToken}, "action": {"approve"}}
+	r := httptest.NewRequest(http.MethodPost, path+"/action", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := d.send(r)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "would fail when it is handed off") {
+		t.Fatalf("approving a disconnected sender: %d\n%s", rec.Code, rec.Body.String())
 	}
 }
 

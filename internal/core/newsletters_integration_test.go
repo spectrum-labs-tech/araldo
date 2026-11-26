@@ -682,3 +682,64 @@ func TestFailedIssueBackToDraft(t *testing.T) {
 		t.Error("an issue that left a campaign is retryable")
 	}
 }
+
+// An issue whose sender was disconnected after it was scheduled is not
+// approved: the failure shows while someone is looking, not at hand-off.
+func TestApprovalChecksTheProvider(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ctx := t.Context()
+	setTheme(t, w)
+	ma := connectSandboxMail(t, w, "news@araldo.dev", nil)
+	if _, err := w.s.UpdateBrand(ctx, w.owner, w.brand.ID, core.BrandInput{Name: w.brand.Name, Timezone: w.brand.Timezone,
+		ApprovalPolicy: model.ApprovalEditorsAndKey}); err != nil {
+		t.Fatal(err)
+	}
+	editorUser, err := w.s.AddMember(ctx, w.owner, w.session, fmt.Sprintf("editor-%s@example.com", uuid.NewString()[:8]), model.RoleEditor, "temporary password 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor, _, err := w.s.MemberActor(ctx, editorUser.ID, w.org.ID, false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	is, err := w.s.CreateIssue(ctx, editor, core.IssueInput{BrandID: w.brand.ID, Subject: "Today's offers", Body: "Hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if is, err = w.s.ScheduleIssue(ctx, editor, is.ID, time.Now().Add(48*time.Hour)); err != nil || is.Status != model.IssuePendingApproval {
+		t.Fatalf("schedule: %v, %+v", err, is)
+	}
+	if ps, err := w.s.CheckIssue(ctx, w.owner, is.ID); err != nil || len(ps) != 0 {
+		t.Fatalf("a ready issue: %v, %+v", err, ps)
+	}
+
+	st := open(t)
+	if err := st.SetMailAccountStatus(ctx, w.org.ID, ma.ID, model.ConnectionNeedsReauth, "The provider refused the key."); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := w.s.CheckIssue(ctx, w.owner, is.ID)
+	if err != nil || len(ps) != 1 || ps[0].Unchecked || ps[0].Account != ma.Name || !strings.Contains(ps[0].Message, "refused the key") {
+		t.Fatalf("a disconnected sender: %v, %+v", err, ps)
+	}
+	if _, err := w.s.ReviewIssue(ctx, w.owner, is.ID, true, ""); apperr.As(err).Code != "issue_not_ready" {
+		t.Fatalf("approving with a disconnected sender: %v", err)
+	}
+	if got, err := w.s.Issue(ctx, w.owner, is.ID); err != nil || got.Status != model.IssuePendingApproval {
+		t.Fatalf("after the refused approval: %v, %+v", err, got)
+	}
+	// Rejecting needs no provider.
+	if _, err := w.s.ReviewIssue(ctx, w.owner, is.ID, false, "Reconnect the sender"); err != nil {
+		t.Fatalf("rejecting: %v", err)
+	}
+
+	if err := st.SetMailAccountStatus(ctx, w.org.ID, ma.ID, model.ConnectionActive, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.s.ScheduleIssue(ctx, editor, is.ID, time.Now().Add(48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if is, err = w.s.ReviewIssue(ctx, w.owner, is.ID, true, ""); err != nil || is.Status != model.IssueScheduled {
+		t.Fatalf("approving once reconnected: %v, %+v", err, is)
+	}
+}

@@ -1067,6 +1067,14 @@ func (s *Service) ScheduleIssue(ctx context.Context, a Actor, issueID uuid.UUID,
 	if err := ps.Err("The issue cannot be scheduled yet."); err != nil {
 		return nil, err
 	}
+	// What only the providers know: their key and audiences still work.
+	problems, err := s.checkIssue(ctx, cur)
+	if err != nil {
+		return nil, err
+	}
+	if err := blockingProblems(problems); err != nil {
+		return nil, err
+	}
 	// An issue still as its template rendered it follows the template's
 	// approval rule, as a post does (ADR 0004).
 	var t *model.Template
@@ -1326,10 +1334,29 @@ func (s *Service) stopIssue(ctx context.Context, a Actor, issueID uuid.UUID, can
 
 // ReviewIssue approves or rejects an issue waiting for approval. Approving
 // queues it, sending soon if its time has passed; rejecting returns it to
-// draft with the note.
+// draft with the note. Approval is refused when a provider says the issue
+// would fail (CheckIssue).
 func (s *Service) ReviewIssue(ctx context.Context, a Actor, issueID uuid.UUID, approve bool, note string) (*model.Issue, error) {
 	if err := a.require(PermPostsApprove); err != nil {
 		return nil, err
+	}
+	if approve {
+		// Ask the providers first, outside the transaction: approving an
+		// issue that would fail at hand-off only moves the failure to when
+		// nobody is looking.
+		is, err := s.Issue(ctx, a, issueID)
+		if err != nil {
+			return nil, err
+		}
+		if is.Status == model.IssuePendingApproval {
+			ps, err := s.checkIssue(ctx, is)
+			if err != nil {
+				return nil, err
+			}
+			if err := blockingProblems(ps); err != nil {
+				return nil, err
+			}
+		}
 	}
 	var out *model.Issue
 	err := s.store.InTx(ctx, func(tx *store.Store) error {

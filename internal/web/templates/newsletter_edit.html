@@ -15,6 +15,10 @@
 {{if $d.FromTemplate}}<p class="text-sm text-muted">Made from the template <a href="/templates/{{tmplID $d.FromTemplate.ID}}"><code>{{$d.FromTemplate.Key}}</code></a>, version {{$is.TemplateVersion}}.
   {{if $d.Editable}}Editing the text by hand makes it this issue's own, and it then follows the brand's approval policy.{{end}}</p>{{end}}
 {{if $is.ReviewNote}}<div class="callout" role="status"><strong>Review note:</strong> {{$is.ReviewNote}}</div>{{end}}
+{{with $d.Problems}}<div class="callout" role="status">
+  <p><strong>Check before it sends.</strong> Its providers say:</p>
+  <ul class="mt-2 list-disc pl-5">{{range .}}<li>{{with .Account}}<strong>{{.}}:</strong> {{end}}{{.Message}}{{if .Unchecked}} <span class="text-muted">(not checked)</span>{{end}}</li>{{end}}</ul>
+</div>{{end}}
 {{if $is.Deliveries}}
 <section class="card">
   <h2>Deliveries</h2>

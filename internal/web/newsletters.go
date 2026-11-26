@@ -338,6 +338,9 @@ type issueData struct {
 	// Late ("9h"; empty in the minute around it).
 	Overdue bool
 	Late    string
+	// Problems are what the providers say would make it fail at hand-off,
+	// for an issue waiting for approval or to be handed off.
+	Problems []core.IssueProblem
 }
 
 // Open says the issue can still be scheduled, moved or canceled: it is
@@ -439,6 +442,9 @@ func (s *Server) issueData(c *reqCtx, is *model.Issue, brandRef string) (*issueD
 	if is != nil {
 		if r, err := s.svc.IssuePreview(c.ctx(), c.actor, is.ID); err == nil {
 			d.Rendered = &r
+		}
+		if is.Status == model.IssuePendingApproval || is.Status == model.IssueScheduled {
+			d.Problems, _ = s.svc.CheckIssue(c.ctx(), c.actor, is.ID) // best effort: the page shows without it
 		}
 	}
 	return d, nil

@@ -1626,8 +1626,11 @@ paths:
         Schedules a draft, which waits for approval under the brand's
         policy, or moves a scheduled issue, at its providers too once it
         has been handed to them. A day before `send_at` each delivery is
-        handed to its provider, which sends it without Araldo. Needs
-        `newsletters:write`.
+        handed to its provider, which sends it without Araldo. A draft
+        is refused (422 `issue_not_ready`) when a provider says it would
+        fail: a sender needs connecting again, its key is refused, or an
+        audience is gone. A provider that cannot be reached does not stop
+        it. Needs `newsletters:write`.
       tags: [Newsletters]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
@@ -1675,7 +1678,11 @@ paths:
     parameters: [{ $ref: "#/components/parameters/ID" }]
     post:
       summary: Approve a newsletter issue
-      description: Needs `posts:approve`, which a key holds only when it lists it. A key cannot approve an issue it created.
+      description: |
+        Needs `posts:approve`, which a key holds only when it lists it. A
+        key cannot approve an issue it created. Each provider is asked
+        first; approval is refused (422 `issue_not_ready`, one problem per
+        delivery) when one says the issue would fail at hand-off.
       tags: [Newsletters]
       requestBody:
         content:

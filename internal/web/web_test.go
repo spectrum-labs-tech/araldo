@@ -391,3 +391,21 @@ func TestCountLabels(t *testing.T) {
 		})
 	}
 }
+
+// TestContentSecurityPolicyFormAction checks forms may land only on Araldo,
+// plus a proxy's sign-in origins when the operator lists them.
+func TestContentSecurityPolicyFormAction(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		proxy []string
+		want  string
+	}{
+		{nil, "form-action 'self'"},
+		{[]string{"https://sso.example", "https://login.example:8443"}, "form-action 'self' https://sso.example https://login.example:8443"},
+	} {
+		got := contentSecurityPolicy("n0nce", tt.proxy)
+		if !strings.HasSuffix(got, tt.want) || !strings.Contains(got, "'nonce-n0nce'") {
+			t.Errorf("proxy %v: policy %q, want it to end %q", tt.proxy, got, tt.want)
+		}
+	}
+}

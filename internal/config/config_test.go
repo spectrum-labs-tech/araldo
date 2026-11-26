@@ -182,3 +182,36 @@ func TestLoadSignupAndBilling(t *testing.T) {
 		})
 	}
 }
+
+// TestLoadProxySignIn checks the proxy's sign-in origins are canonical and
+// anything that is not a bare https origin is refused, since it goes into
+// the Content-Security-Policy. It sets the environment, so it cannot run
+// in parallel.
+func TestLoadProxySignIn(t *testing.T) {
+	t.Setenv("ARALDO_DATABASE_URL", "postgres://x")
+	t.Setenv("ARALDO_BASE_URL", "https://araldo.example")
+	for _, tt := range []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"", "", true},
+		{"https://SSO.example", "https://sso.example", true},
+		{"https://sso.example/, https://login.example:8443", "https://sso.example https://login.example:8443", true},
+		{"http://sso.example", "", false},
+		{"https://sso.example/login", "", false},
+		{"https://*.example", "", false},
+		{"https://sso.example?x=1", "", false},
+		{"sso.example", "", false},
+	} {
+		t.Setenv("ARALDO_PROXY_SIGN_IN", tt.in)
+		c, err := Load()
+		if (err == nil) != tt.ok {
+			t.Errorf("%q: err %v, want ok %v", tt.in, err, tt.ok)
+			continue
+		}
+		if got := strings.Join(c.ProxySignIn, " "); tt.ok && got != tt.want {
+			t.Errorf("%q: got %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}

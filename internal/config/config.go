@@ -51,6 +51,12 @@ type Config struct {
 	// such as X-Forwarded-For, its last address counts: the one the
 	// trusted proxy added.
 	ClientIPHeader string
+	// ProxySignIn are the origins of the sign-in page of an authenticating
+	// proxy in front of the dashboard (ARALDO_PROXY_SIGN_IN, a list such
+	// as https://sso.example). When the proxy's session has lapsed it
+	// answers a form post by redirecting there, and the dashboard's
+	// form-action policy must allow it or the click silently does nothing.
+	ProxySignIn []string
 	// LogLevel is debug, info, warn or error (ARALDO_LOG_LEVEL).
 	LogLevel string
 	// S3 stores new media files in S3-compatible storage when its Bucket
@@ -227,6 +233,9 @@ func Load() (Config, error) {
 			errs = append(errs, errors.New("Transit needs ARALDO_TRANSIT_TOKEN (or _FILE) or ARALDO_TRANSIT_ROLE"))
 		}
 	}
+	if c.ProxySignIn, err = origins(os.Getenv("ARALDO_PROXY_SIGN_IN")); err != nil {
+		errs = append(errs, fmt.Errorf("ARALDO_PROXY_SIGN_IN: %w", err))
+	}
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("ARALDO_DATABASE_URL is required"))
 	}
@@ -237,6 +246,21 @@ func Load() (Config, error) {
 		errs = append(errs, errors.New("ARALDO_S3_BUCKET needs ARALDO_S3_ENDPOINT, ARALDO_S3_ACCESS_KEY_ID and ARALDO_S3_SECRET_ACCESS_KEY"))
 	}
 	return c, errors.Join(errs...)
+}
+
+// origins parses a comma- or space-separated list of web origins, each
+// https://host[:port] with no path, into their canonical form.
+func origins(v string) ([]string, error) {
+	var out []string
+	for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' }) {
+		u, err := url.Parse(f)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
+			(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || strings.ContainsAny(u.Host, "*'; ") {
+			return nil, fmt.Errorf("%q is not an https origin such as https://sso.example", f)
+		}
+		out = append(out, "https://"+strings.ToLower(u.Host))
+	}
+	return out, nil
 }
 
 func boolEnv(name string, def bool) (bool, error) {

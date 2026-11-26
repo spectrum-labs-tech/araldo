@@ -308,7 +308,7 @@ func (a *App) StartTelemetry(ctx context.Context) (stop func(), err error) {
 
 // Handler is the HTTP server: API, dashboard, health checks.
 func (a *App) Handler() (http.Handler, error) {
-	dash, err := web.New(a.Svc, a.Log, web.Config{SecureCookies: !a.Cfg.InsecureCookies, ClientIPHeader: a.Cfg.ClientIPHeader})
+	dash, err := web.New(a.Svc, a.Log, web.Config{SecureCookies: !a.Cfg.InsecureCookies, ClientIPHeader: a.Cfg.ClientIPHeader, ProxySignIn: a.Cfg.ProxySignIn})
 	if err != nil {
 		return nil, err
 	}

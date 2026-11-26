@@ -58,6 +58,11 @@ type Config struct {
 	// (for example CF-Connecting-IP), used for sign-in rate limits; for a
 	// list, its last address (see clientIP).
 	ClientIPHeader string
+	// ProxySignIn are origins forms may also land on: the sign-in page an
+	// authenticating proxy in front of the dashboard redirects a post to
+	// once its own session has lapsed. Without them the browser blocks
+	// that redirect and the click does nothing.
+	ProxySignIn []string
 }
 
 // Server serves the dashboard.
@@ -112,8 +117,7 @@ const MaxForm = 1 << 20
 // posts, then routes.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	nonce, _ := authn.NewToken() // the token, not its hash
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'nonce-"+nonce+"'; "+
-		"script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", contentSecurityPolicy(nonce, s.cfg.ProxySignIn))
 	ctx := context.WithValue(r.Context(), nonceKey{}, nonce)
 	if r.Method == http.MethodPost {
 		// Every post is bounded at MaxForm, signed out ones included. Only
@@ -125,6 +129,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, MaxForm)
 	}
 	s.cop.Handler(s.mux).ServeHTTP(w, r.WithContext(ctx))
+}
+
+// contentSecurityPolicy is the dashboard's policy: everything from Araldo
+// itself, styles also by nonce, and forms posted to Araldo or redirected to
+// a proxy's sign-in page.
+func contentSecurityPolicy(nonce string, proxySignIn []string) string {
+	forms := "'self'"
+	if len(proxySignIn) > 0 {
+		forms += " " + strings.Join(proxySignIn, " ")
+	}
+	return "default-src 'self'; img-src 'self' data:; style-src 'self' 'nonce-" + nonce + "'; " +
+		"script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action " + forms
 }
 
 type nonceKey struct{}

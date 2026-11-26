@@ -1,0 +1,24 @@
+{{/* newsletterResults shows a *resultsTrend: how the latest sent issues did. */}}
+{{define "newsletterResults"}}{{with .}}
+<div class="stats">
+  <div class="stat flex flex-col"><span class="stat-label">Recipients</span><span class="stat-value">{{.Latest}}</span>
+    {{if gt (len .Rows) 1}}<span class="stat-change {{if .Grew}}good{{end}}">{{if .Grew}}+{{end}}{{.Change}} over {{len .Rows}} issues</span>{{end}}</div>
+  <div class="stat flex flex-col"><span class="stat-label">Delivered</span><span class="stat-value">{{.Delivered}}</span></div>
+  <div class="stat flex flex-col"><span class="stat-label">Click rate</span><span class="stat-value">{{.ClickRate}}</span>
+    <span class="stat-change">{{.Clicks}} clicks</span></div>
+  <div class="stat flex flex-col"><span class="stat-label">Unsubscribes</span><span class="stat-value">{{.Unsubscribes}}</span></div>
+</div>
+<div class="overflow-x-auto"><table class="text-sm">
+  <caption class="sr-only">The latest sent issues, newest first</caption>
+  <thead><tr><th>Sent</th><th>Issue</th><th class="text-right">Recipients</th><th class="text-right">Clicks</th><th class="text-right">Unsubscribes</th></tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <td class="whitespace-nowrap">{{fmtDate .SentAt}}</td>
+    <td><a href="/newsletters/{{issueID .Issue.ID}}">{{.Issue.Subject}}</a></td>
+    <td class="text-right whitespace-nowrap">{{.Results.Recipients}}
+      <svg class="trend-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Bar}}" height="6" rx="1"/></svg></td>
+    <td class="text-right whitespace-nowrap">{{.Results.Clicks}} <span class="text-muted">({{percent .Results.Clicks .Results.Delivered}})</span></td>
+    <td class="text-right">{{.Results.Unsubscribes}}</td>
+  </tr>{{end}}</tbody>
+</table></div>
+<p class="text-sm text-muted">Recipients per issue show the list growing; clicks are the better signal, since mail apps inflate opens.</p>
+{{end}}{{end}}

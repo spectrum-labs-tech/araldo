@@ -6,6 +6,11 @@
 </div>
 <p class="text-muted">Write issues here, approve them like posts, and schedule them; each sender's provider sends them and keeps the subscribers, unsubscribes and bounces. Araldo never stores an address.{{if not .Livemode}} In test mode the sandbox sends nothing and invents results.{{end}}</p>
 
+{{with $d.Trend}}<section class="card" aria-labelledby="results-heading">
+  <h2 id="results-heading">Results</h2>
+  {{template "newsletterResults" .}}
+</section>{{end}}
+
 <section class="card" aria-labelledby="issues-heading">
   <h2 id="issues-heading">Issues</h2>
   <form method="get" action="/newsletters" class="mb-3 flex flex-wrap items-end gap-3" role="search">

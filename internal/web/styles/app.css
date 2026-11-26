@@ -377,6 +377,10 @@
   .stat-change.bad {
     @apply text-bad;
   }
+  /* A figure's share of the most in its column, beside the number. */
+  .trend-bar {
+    @apply ml-2 hidden h-1.5 w-16 fill-accent align-middle sm:inline-block;
+  }
   /* Newsletter previews: the email in a frame of its own. */
   /* The email theme's form, and its preview beside it on wide screens. */
   .theme-grid {

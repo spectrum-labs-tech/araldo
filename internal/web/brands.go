@@ -68,6 +68,8 @@ type brandOverview struct {
 	PostTemplates, IssueTemplates int
 	Posts                         []*model.Post
 	Issues                        []*model.Issue
+	// Trend is how the brand's latest sent issues did.
+	Trend *resultsTrend
 	// Media counts the brand's media, to MediaMore ("100+").
 	Media     int
 	MediaMore bool
@@ -124,6 +126,7 @@ func (s *Server) brandOverview(c *reqCtx) error {
 		if d.Issues, _, err = s.svc.Issues(c.ctx(), c.actor, core.IssueFilter{BrandID: &b.ID}, core.Page{Limit: overviewLimit}); err != nil {
 			return err
 		}
+		d.Trend = s.issueTrend(c, &b.ID)
 	}
 	if d.CanMedia {
 		ms, more, err := s.svc.MediaList(c.ctx(), c.actor, core.MediaFilter{BrandID: &b.ID}, core.Page{Limit: 100})

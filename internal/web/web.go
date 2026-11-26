@@ -763,24 +763,9 @@ var funcs = template.FuncMap{
 	// links into the dashboard.
 	"reportView": func(r *core.Report, public bool) reportView { return reportView{R: r, Public: public} },
 	// issueResults adds up an issue's deliveries' results.
-	"issueResults": func(is *model.Issue) model.MailResults {
-		var r model.MailResults
-		for _, d := range is.Deliveries {
-			r.Recipients += d.Results.Recipients
-			r.Delivered += d.Results.Delivered
-			r.Opens += d.Results.Opens
-			r.Clicks += d.Results.Clicks
-			r.Unsubscribes += d.Results.Unsubscribes
-		}
-		return r
-	},
+	"issueResults": sumResults,
 	// percent is n of total, as "4.2%".
-	"percent": func(n, total int64) string {
-		if total == 0 {
-			return "—"
-		}
-		return strconv.FormatFloat(float64(n)*100/float64(total), 'f', 1, 64) + "%"
-	},
+	"percent": percent,
 	// fmtIn shows a time in a time zone, with UTC beside it.
 	"fmtIn": func(t *time.Time, tz string) string {
 		if t == nil {
@@ -890,4 +875,12 @@ func human(d time.Duration) string {
 		return fmt.Sprintf("%dh", int(d.Hours()))
 	}
 	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+// percent is n of total, as "4.2%", or a dash with no total.
+func percent(n, total int64) string {
+	if total == 0 {
+		return "—"
+	}
+	return strconv.FormatFloat(float64(n)*100/float64(total), 'f', 1, 64) + "%"
 }

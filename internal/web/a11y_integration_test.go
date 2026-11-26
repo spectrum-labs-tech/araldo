@@ -7,6 +7,7 @@ package web_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -155,6 +156,22 @@ func seedPages(t *testing.T, d *dash) []string {
 	}
 	if _, err := d.s.ScheduleIssue(ctx, d.owner, queued.ID, time.Now().Add(72*time.Hour)); err != nil {
 		t.Fatal(err)
+	}
+	// Sent issues, so the results trend shows.
+	for i, r := range []model.MailResults{{Recipients: 1180, Delivered: 1172, Clicks: 64, Unsubscribes: 3},
+		{Recipients: 1200, Delivered: 1191, Clicks: 81, Unsubscribes: 2}} {
+		is, err := d.s.CreateIssue(ctx, d.owner, core.IssueInput{BrandID: d.brand.ID, Subject: fmt.Sprintf("Sent issue %d", i+1), Body: "Hello"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dl, at := is.Deliveries[0], time.Now().Add(time.Duration(i-3)*24*time.Hour)
+		dl.Status, dl.SentAt, dl.Results = model.DeliverySent, &at, r
+		if err := d.st.SaveDeliveryRead(ctx, &dl, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.st.SetIssueStatus(ctx, d.owner.OrgID, is.ID, model.IssueSent); err != nil {
+			t.Fatal(err)
+		}
 	}
 	_, key, err := d.s.CreateOperatorAPIKey(ctx, d.owner, core.APIKeyInput{Name: "ci", Scopes: []string{"posts:read"}})
 	if err != nil {

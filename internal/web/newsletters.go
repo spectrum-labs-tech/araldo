@@ -29,6 +29,8 @@ type newslettersData struct {
 	BrandName map[string]string
 	Brand     string
 	Issues    []*model.Issue
+	// Trend is how the latest sent issues did, of the brand filtered to.
+	Trend *resultsTrend
 	// The issue filters, as the URL has them, and each status's count
 	// (Total and CountLabels as countLabels shows them).
 	Status      string
@@ -149,6 +151,7 @@ func (s *Server) newslettersData(c *reqCtx) (*newslettersData, error) {
 			d.Older = d.link(d.Status, "starting_after", last)
 		}
 	}
+	d.Trend = s.issueTrend(c, f.BrandID)
 	if d.Counts, err = s.svc.IssueStatusCounts(c.ctx(), c.actor, f); err != nil {
 		return nil, err
 	}

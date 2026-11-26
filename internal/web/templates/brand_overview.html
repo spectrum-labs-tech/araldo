@@ -39,5 +39,6 @@
     <tbody>{{range $d.Issues}}<tr><td><a href="/newsletters/{{issueID .ID}}">{{.Subject}}</a></td><td><span class="pill {{statusClass .Status}}">{{.Status}}</span></td>
       <td>{{if .SendAt}}{{fmtTime .SendAt}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
   </table></div>{{else}}<p class="text-sm text-muted">No issues yet.</p>{{end}}
+  {{with $d.Trend}}<h3 class="mt-4">Results</h3>{{template "newsletterResults" .}}{{end}}
 </section>{{end}}
 {{end}}

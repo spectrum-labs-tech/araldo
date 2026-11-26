@@ -453,3 +453,56 @@ func TestIssuesListFilters(t *testing.T) {
 		t.Errorf("/newsletters (filtered): %s", issue)
 	}
 }
+
+// Sent issues' results show on the Newsletters page and the brand's
+// overview: recipients, clicks and unsubscribes per issue and in total.
+func TestNewsletterResultsTrend(t *testing.T) {
+	t.Parallel()
+	d := newDash(t)
+	ctx := t.Context()
+	if _, err := d.s.ConnectMailAccount(ctx, d.owner, core.MailAccountInput{BrandID: d.brand.ID, Provider: email.Sandbox, FromName: "News",
+		FromEmail: "news@araldo.dev", DefaultAudiences: []string{"list-1"}}); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) string {
+		t.Helper()
+		rec := d.send(httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+	list := "/newsletters?brand=" + id.Format(id.Brand, d.brand.ID)
+	overview := "/brands/" + id.Format(id.Brand, d.brand.ID)
+	if got := get(list); strings.Contains(got, `id="results-heading"`) {
+		t.Fatalf("results with nothing sent:\n%s", got)
+	}
+
+	sent := time.Now().Add(-48 * time.Hour)
+	for i, r := range []model.MailResults{{Recipients: 8, Delivered: 8}, {Recipients: 11, Delivered: 11, Clicks: 2, Unsubscribes: 1}} {
+		is, err := d.s.CreateIssue(ctx, d.owner, core.IssueInput{BrandID: d.brand.ID, Subject: fmt.Sprintf("Deals %d", i+1), Body: "Hello"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dl := is.Deliveries[0]
+		at := sent.Add(time.Duration(i) * 24 * time.Hour)
+		dl.Status, dl.SentAt, dl.Results = model.DeliverySent, &at, r
+		if err := d.st.SaveDeliveryRead(ctx, &dl, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.st.SetIssueStatus(ctx, d.owner.OrgID, is.ID, model.IssueSent); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{list, overview} {
+		got := get(path)
+		for _, want := range []string{">Deals 1<", ">Deals 2<", "+3 over 2 issues", "10.5%", `class="trend-bar"`} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s lacks %q", path, want)
+			}
+		}
+		for _, issue := range a11yIssues(got, true) {
+			t.Errorf("%s: %s", path, issue)
+		}
+	}
+}

@@ -1,12 +1,15 @@
 {{define "content"}}
 <h1>Events</h1>
-<form method="get" action="/events" class="mb-4 controls">
-  <label class="sr-only" for="type">Type</label>
-  <select id="type" name="type">
-    <option value="">All types</option>
-    {{range .Data.Types}}<option value="{{.}}" {{if eq $.Data.Type .}}selected{{end}}>{{.}}</option>{{end}}
-  </select>
+<form method="get" action="/events" class="mb-4 flex flex-wrap items-end gap-3" role="search">
+  <label class="min-w-0 grow">About <span class="hint">the ID of a post, issue or other record, or of a brand for all of its</span>
+    <input type="search" name="object" value="{{.Data.Object}}" maxlength="100" placeholder="post_… or nl_…"></label>
+  <label>Type
+    <select name="type">
+      <option value="">All types</option>
+      {{range .Data.Types}}<option value="{{.}}" {{if eq $.Data.Type .}}selected{{end}}>{{.}}</option>{{end}}
+    </select></label>
   <button>Filter</button>
+  {{if or .Data.Type .Data.Object}}<a class="btn" href="/events">Clear</a>{{end}}
 </form>
 {{if .Data.Events}}
 <table>
@@ -17,6 +20,6 @@
   {{end}}
   </tbody>
 </table>
-{{if .Data.HasMore}}<nav class="pager" aria-label="Pages"><span></span><span><a class="btn" href="/events?type={{.Data.Type}}&after={{.Data.Next}}" rel="next">Older →</a></span></nav>{{end}}
-{{else}}<p class="text-muted">No events.</p>{{end}}
+{{with .Data.Next}}<nav class="pager" aria-label="Pages"><span></span><span><a class="btn" href="{{.}}" rel="next">Older →</a></span></nav>{{end}}
+{{else}}<p class="text-muted">{{if or .Data.Type .Data.Object}}No events match. <a href="/events">Clear the filters</a>.{{else}}No events.{{end}}</p>{{end}}
 {{end}}

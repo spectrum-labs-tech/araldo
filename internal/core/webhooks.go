@@ -313,13 +313,23 @@ func (s *Service) Event(ctx context.Context, a Actor, eventID uuid.UUID) (*model
 
 // Events lists events newest first.
 func (s *Service) Events(ctx context.Context, a Actor, typ string, page store.Page) ([]*model.Event, bool, error) {
+	return s.EventsAbout(ctx, a, typ, "", page)
+}
+
+// EventsAbout lists events newest first, of a type if one is given, and
+// about one record (its ID, such as post_…, or a brand's for all of its
+// records) if one is given.
+func (s *Service) EventsAbout(ctx context.Context, a Actor, typ, object string, page store.Page) ([]*model.Event, bool, error) {
 	if err := a.orgWide("events"); err != nil {
 		return nil, false, err
 	}
 	if err := a.require(PermEventsRead); err != nil {
 		return nil, false, err
 	}
-	return s.store.Events(ctx, a.OrgID, a.Livemode, typ, page)
+	if len(object) > 100 {
+		return nil, false, apperr.Invalid("object_too_long", "object", "An object ID is at most 100 characters.")
+	}
+	return s.store.Events(ctx, a.OrgID, a.Livemode, typ, strings.TrimSpace(object), page)
 }
 
 // EventsSince returns events after one, oldest first (for streaming).

@@ -3,15 +3,18 @@
 <h1>Request log</h1>
 <p class="mb-4 text-muted">Every API request made with this org's keys and CLI sign-ins in {{if .Livemode}}live{{else}}test{{end}} mode,
   kept for 14 days. Bodies are not kept: find a request by its ID in your own logs.</p>
-<form method="get" action="/logs" class="mb-4 controls">
-  <label class="sr-only" for="status">Outcome</label>
-  <select id="status" name="status">
-    <option value="">All outcomes</option>
-    <option value="2xx" {{if eq $d.Class "2xx"}}selected{{end}}>Succeeded (2xx)</option>
-    <option value="4xx" {{if eq $d.Class "4xx"}}selected{{end}}>Refused (4xx)</option>
-    <option value="5xx" {{if eq $d.Class "5xx"}}selected{{end}}>Failed (5xx)</option>
-  </select>
+<form method="get" action="/logs" class="mb-4 flex flex-wrap items-end gap-3" role="search">
+  <label class="min-w-0 grow">Find <span class="hint">a request ID, or the start of a path</span>
+    <input type="search" name="q" value="{{$d.Search}}" maxlength="200" placeholder="req_… or /v1/posts"></label>
+  <label>Outcome
+    <select name="status">
+      <option value="">All outcomes</option>
+      <option value="2xx" {{if eq $d.Class "2xx"}}selected{{end}}>Succeeded (2xx)</option>
+      <option value="4xx" {{if eq $d.Class "4xx"}}selected{{end}}>Refused (4xx)</option>
+      <option value="5xx" {{if eq $d.Class "5xx"}}selected{{end}}>Failed (5xx)</option>
+    </select></label>
   <button>Filter</button>
+  {{if or $d.Class $d.Search}}<a class="btn" href="/logs">Clear</a>{{end}}
 </form>
 {{if $d.Requests}}
 <table>
@@ -29,6 +32,6 @@
   {{end}}
   </tbody>
 </table>
-{{if $d.HasMore}}<nav class="pager" aria-label="Pages"><span></span><span><a class="btn" href="/logs?status={{$d.Class}}&after={{$d.Next}}" rel="next">Older →</a></span></nav>{{end}}
-{{else}}<p class="text-muted">No requests{{if $d.Class}} with that outcome{{end}} in the last 14 days.</p>{{end}}
+{{with $d.Next}}<nav class="pager" aria-label="Pages"><span></span><span><a class="btn" href="{{.}}" rel="next">Older →</a></span></nav>{{end}}
+{{else}}<p class="text-muted">{{if or $d.Class $d.Search}}No requests in the last 14 days match. <a href="/logs">Clear the filters</a>.{{else}}No requests in the last 14 days.{{end}}</p>{{end}}
 {{end}}

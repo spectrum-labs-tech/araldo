@@ -60,10 +60,13 @@ func (s *Store) Event(ctx context.Context, orgID, id uuid.UUID) (*model.Event, e
 }
 
 // Events lists events newest first, optionally of one type.
-func (s *Store) Events(ctx context.Context, orgID uuid.UUID, livemode bool, typ string, page Page) ([]*model.Event, bool, error) {
-	where, order, extra := pageClause(page, "id", 4)
-	rows, err := s.q.Query(ctx, `SELECT `+eventCols+` FROM events WHERE org_id = $1 AND livemode = $2 AND ($3 = '' OR type = $3)`+where+order,
-		append([]any{orgID, livemode, typ}, extra...)...)
+// With object, only events about that record (its ID, such as post_…):
+// the one each event carries, or for a brand's ID, any of its records.
+func (s *Store) Events(ctx context.Context, orgID uuid.UUID, livemode bool, typ, object string, page Page) ([]*model.Event, bool, error) {
+	where, order, extra := pageClause(page, "id", 5)
+	rows, err := s.q.Query(ctx, `SELECT `+eventCols+` FROM events WHERE org_id = $1 AND livemode = $2 AND ($3 = '' OR type = $3)
+		AND ($4 = '' OR data->'object'->>'id' = $4 OR data->'object'->>'brand' = $4)`+where+order,
+		append([]any{orgID, livemode, typ, object}, extra...)...)
 	if err != nil {
 		return nil, false, err
 	}

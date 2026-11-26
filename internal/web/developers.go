@@ -403,11 +403,13 @@ func (s *Server) resendDelivery(c *reqCtx) error {
 // Events.
 
 type eventsData struct {
-	Events  []*model.Event
-	HasMore bool
-	Next    string
-	Type    string
-	Types   []string
+	Events []*model.Event
+	// Next links the older page, keeping the filters.
+	Next string
+	Type string
+	// Object is the ID of the record the events are about, if given.
+	Object string
+	Types  []string
 }
 
 func (s *Server) events(c *reqCtx) error {
@@ -416,13 +418,14 @@ func (s *Server) events(c *reqCtx) error {
 	if u, err := id.Parse(id.Event, q.Get("after")); err == nil {
 		pg.StartingAfter = u
 	}
-	evs, more, err := s.svc.Events(c.ctx(), c.actor, q.Get("type"), pg)
+	d := eventsData{Type: q.Get("type"), Object: strings.TrimSpace(q.Get("object")), Types: core.EventTypes}
+	evs, more, err := s.svc.EventsAbout(c.ctx(), c.actor, d.Type, d.Object, pg)
 	if err != nil {
 		return err
 	}
-	d := eventsData{Events: evs, HasMore: more, Type: q.Get("type"), Types: core.EventTypes}
+	d.Events = evs
 	if more && len(evs) > 0 {
-		d.Next = id.Format(id.Event, evs[len(evs)-1].ID)
+		d.Next = "/events?" + filterQuery(map[string]string{"type": d.Type, "object": d.Object, "after": id.Format(id.Event, evs[len(evs)-1].ID)})
 	}
 	return s.page(c, "events", "events", "Events", d)
 }
@@ -431,10 +434,12 @@ func (s *Server) events(c *reqCtx) error {
 type requestsData struct {
 	Requests []model.APIRequest
 	// Keys names the org's API keys by ID.
-	Keys    map[uuid.UUID]string
-	Class   string
-	HasMore bool
-	Next    string
+	Keys  map[uuid.UUID]string
+	Class string
+	// Search is a request ID or the start of a path.
+	Search string
+	// Next links the older page, keeping the filters.
+	Next string
 }
 
 // By says who made a request: the API key's name, or a CLI sign-in.
@@ -454,20 +459,24 @@ func (s *Server) requests(c *reqCtx) error {
 	if u, err := id.Parse(id.Request, q.Get("after")); err == nil {
 		pg.StartingAfter = u
 	}
-	d := requestsData{Keys: map[uuid.UUID]string{}, Class: q.Get("status")}
-	var f core.RequestFilter
+	d := requestsData{Keys: map[uuid.UUID]string{}, Class: q.Get("status"), Search: strings.TrimSpace(q.Get("q"))}
+	f := core.RequestFilter{Search: d.Search}
 	switch d.Class {
 	case "2xx", "4xx", "5xx":
 		f.StatusClass = int(d.Class[0] - '0')
 	default:
 		d.Class = ""
 	}
-	var err error
-	if d.Requests, d.HasMore, err = s.svc.APIRequests(c.ctx(), c.actor, f, pg); err != nil {
+	if len(d.Search) > 200 {
+		return apperr.Invalid("query_too_long", "q", "Search for at most 200 characters.")
+	}
+	reqs, more, err := s.svc.APIRequests(c.ctx(), c.actor, f, pg)
+	if err != nil {
 		return err
 	}
-	if d.HasMore && len(d.Requests) > 0 {
-		d.Next = id.Format(id.Request, d.Requests[len(d.Requests)-1].ID)
+	d.Requests = reqs
+	if more && len(reqs) > 0 {
+		d.Next = "/logs?" + filterQuery(map[string]string{"status": d.Class, "q": d.Search, "after": id.Format(id.Request, reqs[len(reqs)-1].ID)})
 	}
 	keys, err := s.svc.APIKeys(c.ctx(), c.actor)
 	if err != nil {
@@ -663,4 +672,15 @@ func (s *Server) tasks(c *reqCtx) error {
 		Tasks []opsched.TaskStatus
 		Now   time.Time
 	}{ts, time.Now()})
+}
+
+// filterQuery encodes the non-empty values as a query string.
+func filterQuery(vals map[string]string) string {
+	v := url.Values{}
+	for k, val := range vals {
+		if val != "" {
+			v.Set(k, val)
+		}
+	}
+	return v.Encode()
 }

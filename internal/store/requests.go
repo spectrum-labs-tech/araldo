@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,16 +53,23 @@ func (s *Store) InsertAPIRequests(ctx context.Context, rs []model.APIRequest) er
 type RequestFilter struct {
 	StatusClass int
 	KeyID       *uuid.UUID
+	// Search is a request ID, or the start of a path ("/v1/posts").
+	Search string
 }
 
 const requestCols = `id, org_id, livemode, method, route, path, status, error_code, duration_ms, key_id, user_token_id, request_id, created_at`
 
 // APIRequests lists an org's logged requests in a mode, newest first.
 func (s *Store) APIRequests(ctx context.Context, orgID uuid.UUID, livemode bool, f RequestFilter, p Page) ([]model.APIRequest, bool, error) {
-	where, order, args := pageClause(p, "id", 5)
+	where, order, args := pageClause(p, "id", 7)
+	search, prefix := strings.TrimSpace(f.Search), ""
+	if strings.HasPrefix(search, "/") {
+		search, prefix = "", likeEscaper.Replace(strings.TrimSpace(f.Search))+"%"
+	}
 	rows, err := s.q.Query(ctx, `SELECT `+requestCols+` FROM api_requests WHERE org_id = $1 AND livemode = $2
-		AND ($3 = 0 OR status / 100 = $3) AND ($4::uuid IS NULL OR key_id = $4)`+where+order,
-		append([]any{orgID, livemode, f.StatusClass, f.KeyID}, args...)...)
+		AND ($3 = 0 OR status / 100 = $3) AND ($4::uuid IS NULL OR key_id = $4)
+		AND ($5 = '' OR request_id = $5) AND ($6 = '' OR path LIKE $6)`+where+order,
+		append([]any{orgID, livemode, f.StatusClass, f.KeyID, search, prefix}, args...)...)
 	if err != nil {
 		return nil, false, err
 	}

@@ -64,19 +64,19 @@
   <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h2 id="upcoming-heading" class="mb-0">Coming up</h2>
     <span class="flex gap-4"><a href="/posts?status=scheduled">All posts</a>{{if $d.CanReadIssues}}<a href="/newsletters">All issues</a>{{end}}</span></div>
   {{if $d.Upcoming}}
-  <table aria-label="Posts and newsletter issues in the next 7 days">
+  <div class="overflow-x-auto"><table aria-label="Posts and newsletter issues in the next 7 days">
     <thead><tr><th>When</th><th>What</th><th>Brand</th><th>Status</th></tr></thead>
     <tbody>
     {{range $d.Upcoming}}
       <tr>
-        <td>{{if .Brand}}{{fmtIn .At .Brand.Timezone}}{{else}}{{fmtTime .At}}{{end}}</td>
+        <td class="whitespace-nowrap"><span title="{{if .Brand}}{{fmtIn .At .Brand.Timezone}}{{else}}{{fmtTime .At}}{{end}}">{{if .Brand}}{{fmtSoon .At .Brand.Timezone}}{{else}}{{fmtSoon .At ""}}{{end}}</span></td>
         <td>{{if .Post}}<span class="text-muted">Post:</span> {{template "postLink" .Post}}{{else}}<span class="text-muted">Newsletter:</span> <a href="/newsletters/{{issueID .Issue.ID}}">{{.Issue.Subject}}</a>{{end}}</td>
         <td>{{if .Brand}}{{.Brand.Name}}{{end}}</td>
         <td><span class="pill {{statusClass .Status}}">{{.Status}}</span></td>
       </tr>
     {{end}}
     </tbody>
-  </table>
+  </table></div>
   {{else}}<p class="m-0 text-muted">Nothing scheduled in the next 7 days in {{$mode}} mode.</p>{{end}}
 </section>
 

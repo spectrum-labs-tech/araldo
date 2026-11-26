@@ -1085,3 +1085,63 @@ func TestChannelsFilterByBrand(t *testing.T) {
 		t.Errorf("/channels?brand=: %s", issue)
 	}
 }
+
+// A failed target is called out at the top of its post, linked to the
+// target, and the guide explains what to do; a published post's guide is
+// about what comes next instead.
+func TestPostPageCallsOutFailures(t *testing.T) {
+	t.Parallel()
+	d := newDash(t)
+	ctx := t.Context()
+	settlePost := func(p *model.Post, want model.TargetStatus) {
+		t.Helper()
+		for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			if _, err := d.s.PublishDue(ctx, "web-test"); err != nil {
+				t.Fatal(err)
+			}
+			got, err := d.s.Post(ctx, d.owner, p.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Targets[0].Status == want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("target %s, want %s", got.Targets[0].Status, want)
+			}
+		}
+	}
+	get := func(path string) string {
+		t.Helper()
+		rec := d.send(httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	failed, err := d.s.CreatePost(ctx, d.owner, core.PostInput{BrandID: d.brand.ID, Content: &model.Content{Body: "Refused"},
+		Metadata: map[string]string{"araldo_simulate": "rejected"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settlePost(failed, model.TargetFailed)
+	got := get("/posts/" + id.Format(id.Post, failed.ID))
+	anchor := "#target-" + id.Format(id.Target, failed.Targets[0].ID)
+	if !strings.Contains(got, "1 of its targets needs you.") || !strings.Contains(got, `href="`+anchor+`"`) ||
+		!strings.Contains(got, `id="`+anchor[1:]+`"`) || !strings.Contains(got, "<h2>When a target fails</h2>") {
+		t.Fatalf("a failed post:\n%s", got)
+	}
+	for _, issue := range a11yIssues(got, true) {
+		t.Errorf("a failed post: %s", issue)
+	}
+
+	ok, err := d.s.CreatePost(ctx, d.owner, core.PostInput{BrandID: d.brand.ID, Content: &model.Content{Body: "Fine"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settlePost(ok, model.TargetPublished)
+	if got := get("/posts/" + id.Format(id.Post, ok.ID)); strings.Contains(got, "needs you") || !strings.Contains(got, "<h2>Published</h2>") {
+		t.Fatalf("a published post:\n%s", got)
+	}
+}

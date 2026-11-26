@@ -96,3 +96,22 @@ func TestMediaUsedBy(t *testing.T) {
 		}
 	}
 }
+
+func TestFmtSoon(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 11, 29, 18, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		tz, want string
+	}{
+		{"America/New_York", "Sun Nov 29 13:00 EST"},
+		{"UTC", "Sun Nov 29 18:00 UTC"},
+		{"Not/AZone", "Sun Nov 29 18:00 UTC"},
+	} {
+		if got := fmtSoon(&at, tt.tz); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.tz, got, tt.want)
+		}
+	}
+	if got := fmtSoon(nil, "UTC"); got != "—" {
+		t.Errorf("nil: %q", got)
+	}
+}

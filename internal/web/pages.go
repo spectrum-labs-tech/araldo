@@ -912,6 +912,9 @@ type postDetailData struct {
 	// when they are gone (a member who left the org).
 	Creator  *actorRef
 	Reviewer *actorRef
+	// Stuck are the targets waiting on a person: failed, or unsure whether
+	// they published.
+	Stuck []model.Target
 }
 
 // actorRef names a member or an API key and links to its page.
@@ -980,6 +983,9 @@ func (s *Server) loadPostDetail(c *reqCtx, pid uuid.UUID) (*postDetailData, erro
 	for _, t := range p.Targets {
 		if d.Attempts[t.ID], err = s.svc.Attempts(c.ctx(), c.actor, t.ID); err != nil {
 			return nil, err
+		}
+		if t.Status == model.TargetFailed || t.Status == model.TargetNeedsAttention {
+			d.Stuck = append(d.Stuck, t)
 		}
 	}
 	b, _ := json.MarshalIndent(d.View, "", "  ")

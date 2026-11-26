@@ -777,6 +777,7 @@ var funcs = template.FuncMap{
 		}
 		return t.In(loc).Format("Jan 2, 2006 15:04 MST") + " (" + t.UTC().Format("15:04 UTC") + ")"
 	},
+	"fmtSoon":    fmtSoon,
 	"costPer":    core.CostPer,
 	"brandPages": func() any { return brandPages },
 	"rowID": func(group string, u *uuid.UUID) string {
@@ -883,4 +884,18 @@ func percent(n, total int64) string {
 		return "—"
 	}
 	return strconv.FormatFloat(float64(n)*100/float64(total), 'f', 1, 64) + "%"
+}
+
+// fmtSoon shows a time within the coming week briefly, as "Sat Nov 29
+// 13:00 EST", in a time zone (UTC when it is unknown): short enough to
+// stay on one line on a phone.
+func fmtSoon(t *time.Time, tz string) string {
+	if t == nil {
+		return "—"
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc = time.UTC
+	}
+	return t.In(loc).Format("Mon Jan 2 15:04 MST")
 }

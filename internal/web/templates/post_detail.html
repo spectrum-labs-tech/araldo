@@ -22,6 +22,11 @@
   <dt>Created</dt><dd>{{fmtTime $p.CreatedAt}}{{with .Data.Creator}} by {{template "actor" .}}{{end}}</dd>
 </dl>
 
+{{with .Data.Stuck}}<div class="callout" role="status">
+  <p><strong>{{len .}} of its targets {{if eq (len .) 1}}needs{{else}}need{{end}} you.</strong> Nothing more happens to {{if eq (len .) 1}}it{{else}}them{{end}} until you choose.</p>
+  <ul class="mt-2 list-disc pl-5">{{range .}}<li><a href="#target-{{targetID .ID}}">{{.ChannelName}}</a>: {{if eq .Status "needs_attention"}}it may or may not have published; check the account, then retry or mark it published{{else}}it failed{{with .ErrorMessage}} ({{.}}){{end}}; fix the cause, then retry{{end}}.</li>{{end}}</ul>
+</div>{{end}}
+
 {{if eq $p.Status "pending_approval"}}
 <section class="card attention">
   <h2>Waiting for approval</h2>
@@ -73,7 +78,7 @@
 
 <h2 class="mt-6">Targets</h2>
 {{range $p.Targets}}
-<section class="card">
+<section class="card" id="target-{{targetID .ID}}">
   <div class="mb-2 flex items-center justify-between gap-4">
     <h3>{{.ChannelName}} <span class="font-normal text-muted">{{.Provider}}</span></h3>
     <span class="pill {{statusClass .Status}}">{{.Status}}</span>
@@ -116,6 +121,41 @@
 {{end}}
 
 <details class="card"><summary>API object</summary><pre class="json mt-2">{{.Data.JSON}}</pre></details>
+{{end}}
+
+{{define "guide"}}
+{{$p := .Data.Post}}
+{{if eq $p.Status "pending_approval"}}
+<h2>Reviewing</h2>
+<ul class="guide-tips">
+  <li><strong>Read each target</strong>: every platform gets its own text, cut to its limits.</li>
+  <li><strong>Check the images' alt text</strong>; screen readers read it in place of the image.</li>
+  <li><strong>Approve</strong> and it publishes at its time, or the brand's next free slot.</li>
+  <li><strong>Reject</strong> with a note saying what to change; the author sees it.</li>
+</ul>
+{{else if eq $p.Status "scheduled"}}
+<h2>Scheduled</h2>
+<ul class="guide-tips">
+  <li><strong>Move it</strong> to another time, the next free slot, or swap with another post; approval is kept.</li>
+  <li><strong>It gives up</strong> on a target it cannot publish by its give-up time, rather than posting late.</li>
+  <li><strong>Cancel it</strong> to stop every target not yet published.</li>
+</ul>
+{{else if or (eq $p.Status "failed") (eq $p.Status "partially_published") .Data.Stuck}}
+<h2>When a target fails</h2>
+<ul class="guide-tips">
+  <li><strong>Failed</strong>: the platform refused it. The last error says why; fix that (reconnect the channel, shorten the text, replace the image), then retry.</li>
+  <li><strong>Needs attention</strong>: the platform's answer was lost, so it may have published. Araldo never retries these on its own, to avoid posting twice. Check the account first.</li>
+  <li><strong>Reconnect</strong> a channel from <a href="/channels">Channels</a> when the error says its sign-in expired.</li>
+  <li><strong>The attempt history</strong> under each target shows every try and its error.</li>
+</ul>
+{{else if or (eq $p.Status "published") (eq $p.Status "publishing")}}
+<h2>Published</h2>
+<ul class="guide-tips">
+  <li><strong>Engagement is read</strong> 1 hour, 6 hours, and 1, 3, 7 and 30 days after publishing.</li>
+  <li><strong>Clicks</strong> show in your web analytics, through the links' UTM parameters, and on <a href="/performance">Performance</a>.</li>
+  <li><strong>Deleted on the platform</strong>, a post keeps the engagement Araldo last read.</li>
+</ul>
+{{end}}
 {{end}}
 
 {{define "actor"}}{{if .Key}}API key {{end}}{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{end}}

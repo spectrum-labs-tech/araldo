@@ -631,6 +631,8 @@ func ownerErr(c *reqCtx, err error, what string) error {
 type auditData struct {
 	Events       []model.AuditEvent
 	Older, Newer string
+	// Action and Target are the filters: an action's start, a target.
+	Action, Target string
 }
 
 // auditPageSize is how many audit events a page shows.
@@ -646,18 +648,22 @@ func (s *Server) audit(c *reqCtx) error {
 	} else if u, err := id.Parse(id.AuditEvent, q.Get("before")); err == nil {
 		pg.EndingBefore = u
 	}
-	evs, more, err := s.svc.AuditEvents(c.ctx(), c.actor, pg)
+	d := auditData{Action: strings.TrimSpace(q.Get("action")), Target: strings.TrimSpace(q.Get("target"))}
+	evs, more, err := s.svc.AuditEventsMatching(c.ctx(), c.actor, core.AuditFilter{Action: d.Action, Target: d.Target}, pg)
 	if err != nil {
 		return err
 	}
-	d := auditData{Events: evs}
+	d.Events = evs
+	link := func(dir string, at uuid.UUID) string {
+		return "/org/audit?" + filterQuery(map[string]string{"action": d.Action, "target": d.Target, dir: id.Format(id.AuditEvent, at)})
+	}
 	if n := len(evs); n > 0 {
 		backward := pg.EndingBefore != uuid.Nil
 		if backward && more || !backward && pg.StartingAfter != uuid.Nil {
-			d.Newer = "/org/audit?before=" + id.Format(id.AuditEvent, evs[0].ID)
+			d.Newer = link("before", evs[0].ID)
 		}
 		if backward || more {
-			d.Older = "/org/audit?after=" + id.Format(id.AuditEvent, evs[n-1].ID)
+			d.Older = link("after", evs[n-1].ID)
 		}
 	}
 	return s.page(c, "audit", "org", "Audit log", d)

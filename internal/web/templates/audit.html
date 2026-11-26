@@ -2,6 +2,14 @@
 <p class="crumbs"><a href="/org">Organization</a></p>
 <h1>Audit log</h1>
 {{$d := .Data}}
+<form method="get" action="/org/audit" class="mb-4 flex flex-wrap items-end gap-3" role="search">
+  <label class="min-w-0 grow">Action <span class="hint">or its start, such as <code>newsletter.</code> or <code>member</code></span>
+    <input type="search" name="action" value="{{$d.Action}}" maxlength="100"></label>
+  <label class="min-w-0 grow">Target <span class="hint">an ID, such as <code>nl_…</code></span>
+    <input type="search" name="target" value="{{$d.Target}}" maxlength="200"></label>
+  <button>Filter</button>
+  {{if or $d.Action $d.Target}}<a class="btn" href="/org/audit">Clear</a>{{end}}
+</form>
 {{if $d.Events}}
 <table class="text-sm" tabindex="0" aria-label="Audit log">
   <thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Request</th></tr></thead>
@@ -23,5 +31,5 @@
   <span>{{if $d.Older}}<a class="btn" href="{{$d.Older}}" rel="next">Older →</a>{{end}}</span>
 </nav>
 {{end}}
-{{else}}<p class="text-muted">Nothing yet.</p>{{end}}
+{{else}}<p class="text-muted">{{if or $d.Action $d.Target}}Nothing matches. <a href="/org/audit">Clear the filters</a>.{{else}}Nothing yet.{{end}}</p>{{end}}
 {{end}}

@@ -1024,6 +1024,25 @@ func TestAuditLogPages(t *testing.T) {
 	for _, issue := range a11yIssues(second, true) {
 		t.Errorf("/org/audit (second page): %s", issue)
 	}
+
+	// Filters narrow it, by an action's start and by target, and keep to
+	// the link to older entries.
+	if err := d.st.RecordAudit(ctx, &model.AuditEvent{ID: id.New(), OrgID: &d.owner.OrgID, Action: "newsletter.approved", Target: "nl_one"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := get("/org/audit?action=newsletter."); !strings.Contains(got, "<code>newsletter.approved</code>") || rows(got) != 0 {
+		t.Errorf("by action: %d test rows\n%s", rows(got), got)
+	}
+	if got := get("/org/audit?target=thing_007"); rows(got) != 1 || !strings.Contains(got, "thing_007") {
+		t.Errorf("by target: %d rows", rows(got))
+	}
+	if got := get("/org/audit?action=test.%25"); !strings.Contains(got, "Nothing matches.") {
+		t.Errorf("a percent sign matched as a wildcard:\n%s", got)
+	}
+	filtered := get("/org/audit?action=test.")
+	if m := regexp.MustCompile(`href="(/org/audit\?[^"]+)" rel="next"`).FindStringSubmatch(filtered); m == nil || !strings.Contains(html.UnescapeString(m[1]), "action=test.") {
+		t.Errorf("the Older link loses the filter: %v", m)
+	}
 }
 
 // With more than one brand, the channels list filters by brand.

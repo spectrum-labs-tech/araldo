@@ -240,10 +240,21 @@ func (s *Service) QueueStats(ctx context.Context, a Actor) (store.QueueStats, er
 
 // AuditEvents lists the org's audit trail.
 func (s *Service) AuditEvents(ctx context.Context, a Actor, page store.Page) ([]model.AuditEvent, bool, error) {
+	return s.AuditEventsMatching(ctx, a, AuditFilter{}, page)
+}
+
+// AuditFilter narrows the audit log.
+type AuditFilter = store.AuditFilter
+
+// AuditEventsMatching lists the audit log newest first, narrowed by f.
+func (s *Service) AuditEventsMatching(ctx context.Context, a Actor, f AuditFilter, page store.Page) ([]model.AuditEvent, bool, error) {
 	if err := a.require(PermAuditRead); err != nil {
 		return nil, false, err
 	}
-	return s.store.AuditEvents(ctx, a.OrgID, page)
+	if len(f.Action) > 100 || len(f.Target) > 200 {
+		return nil, false, apperr.Invalid("filter_too_long", "action", "Filter by at most 100 characters of action and 200 of target.")
+	}
+	return s.store.AuditEvents(ctx, a.OrgID, f, page)
 }
 
 // Attempts lists a target's publish attempts.

@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -400,11 +401,23 @@ func (s *Store) RecordAudit(ctx context.Context, a *model.AuditEvent) error {
 	return mapErr(err)
 }
 
+// AuditFilter narrows the audit log: actions starting with Action (such as
+// "newsletter." or "member"), and one target.
+type AuditFilter struct {
+	Action string
+	Target string
+}
+
 // AuditEvents lists an org's audit trail, newest first.
-func (s *Store) AuditEvents(ctx context.Context, orgID uuid.UUID, page Page) ([]model.AuditEvent, bool, error) {
-	where, order, extra := pageClause(page, "a.id", 2)
+func (s *Store) AuditEvents(ctx context.Context, orgID uuid.UUID, f AuditFilter, page Page) ([]model.AuditEvent, bool, error) {
+	where, order, extra := pageClause(page, "a.id", 4)
+	action := ""
+	if a := strings.TrimSpace(f.Action); a != "" {
+		action = likeEscaper.Replace(a) + "%"
+	}
 	rows, err := s.q.Query(ctx, `SELECT a.id, a.org_id, a.actor_user, a.actor_key, a.action, a.target, a.outcome, a.request_id, a.detail, a.created_at
-		FROM audit_events a WHERE a.org_id = $1`+where+order, append([]any{orgID}, extra...)...)
+		FROM audit_events a WHERE a.org_id = $1 AND ($2 = '' OR a.action LIKE $2) AND ($3 = '' OR a.target = $3)`+where+order,
+		append([]any{orgID, action, strings.TrimSpace(f.Target)}, extra...)...)
 	if err != nil {
 		return nil, false, err
 	}

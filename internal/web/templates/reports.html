@@ -55,7 +55,7 @@
   {{end}}
   {{if $d.Shares}}
   <h3>Links that work now</h3>
-  <table class="text-sm">
+  <table class="text-sm" tabindex="0" aria-label="Report links that work now">
     <thead><tr><th>Month</th><th>Made</th><th>Works until</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>{{range $d.Shares}}<tr><td>{{.Month}}</td><td>{{fmtTime .CreatedAt}}</td><td>{{fmtTime .ExpiresAt}}</td>
       <td><form method="post" action="/reports/shares/{{shareID .ID}}/revoke"><input type="hidden" name="csrf" value="{{$.CSRF}}">

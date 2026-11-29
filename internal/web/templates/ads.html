@@ -19,7 +19,7 @@
 <section class="card">
   <h2>By campaign</h2>
   {{if $d.Campaigns.Rows}}
-  <table class="text-sm">
+  <table class="text-sm" tabindex="0" aria-label="Ad spend by campaign">
     <thead><tr><th>Campaign</th><th>Network</th>{{template "adsHead"}}<th class="text-right">Signups</th><th class="text-right">Cost per signup</th></tr></thead>
     <tbody>{{range $d.Campaigns.Rows}}<tr><td>{{.Label}}</td><td>{{.Network}}</td>{{template "adsRow" .}}
       <td class="text-right">{{.Signups}}</td><td class="text-right">{{if .Signups}}{{money (costPer .Spend .Signups) .Currency}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
@@ -30,7 +30,7 @@
 <section class="card">
   <h2>By day</h2>
   {{if $d.Daily.Rows}}
-  <table class="text-sm">
+  <table class="text-sm" tabindex="0" aria-label="Ad spend by day">
     <thead><tr><th>Day</th>{{template "adsHead"}}</tr></thead>
     <tbody>{{range $d.Daily.Rows}}<tr><td>{{.Label}}</td>{{template "adsRow" .}}</tr>{{end}}</tbody>
   </table>
@@ -40,7 +40,7 @@
 <section class="card">
   <h2>Ad accounts</h2>
   {{if $d.Accounts}}
-  <table class="text-sm">
+  <table class="text-sm" tabindex="0" aria-label="Ad accounts">
     <thead><tr><th>Account</th><th>Network</th><th>Brand</th><th>Status</th><th>Read</th>{{if $d.CanWrite}}<th><span class="sr-only">Actions</span></th>{{end}}</tr></thead>
     <tbody>{{range $d.Accounts}}<tr>
       <td>{{.Name}} <span class="text-muted">{{.Currency}}</span></td><td>{{.Network}}</td><td>{{index $d.BrandName (brandID .BrandID)}}</td>

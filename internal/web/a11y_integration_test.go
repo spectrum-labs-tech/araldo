@@ -157,7 +157,9 @@ func seedPages(t *testing.T, d *dash) []string {
 	if _, err := d.s.ScheduleIssue(ctx, d.owner, queued.ID, time.Now().Add(72*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	// Sent issues, so the results trend shows.
+	// Sent issues, so the results trend shows; the second has clicks its
+	// sender counted itself (ADR 0036).
+	var sentIssue *model.Issue
 	for i, r := range []model.MailResults{{Recipients: 1180, Delivered: 1172, Clicks: 64, Unsubscribes: 3},
 		{Recipients: 1200, Delivered: 1191, Clicks: 81, Unsubscribes: 2}} {
 		is, err := d.s.CreateIssue(ctx, d.owner, core.IssueInput{BrandID: d.brand.ID, Subject: fmt.Sprintf("Sent issue %d", i+1), Body: "Hello"})
@@ -172,6 +174,12 @@ func seedPages(t *testing.T, d *dash) []string {
 		if err := d.st.SetIssueStatus(ctx, d.owner.OrgID, is.ID, model.IssueSent); err != nil {
 			t.Fatal(err)
 		}
+		sentIssue = is
+	}
+	unique := int64(97)
+	if _, err := d.s.ReportIssueResults(ctx, d.owner, sentIssue.ID, core.ReportResultsInput{Source: "click-server", Clicks: 133,
+		UniqueClicks: &unique, AsOf: time.Now().Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
 	}
 	_, key, err := d.s.CreateOperatorAPIKey(ctx, d.owner, core.APIKeyInput{Name: "ci", Scopes: []string{"posts:read"}})
 	if err != nil {
@@ -194,7 +202,7 @@ func seedPages(t *testing.T, d *dash) []string {
 		"/", "/posts", "/posts?q=accessible&status=published", "/posts/new", "/posts/" + id.Format(id.Post, p.ID), "/posts/" + id.Format(id.Post, scheduled.ID),
 		"/sandbox/" + id.Format(id.Target, target.ID), "/performance", "/performance/analytics/new", "/ads", "/ads/accounts/new", "/ads?tag_url=https://example.com/&tag_campaign=launch",
 		"/newsletters", "/newsletters/new", "/newsletters/" + id.Format(id.Issue, draft.ID), "/newsletters/" + id.Format(id.Issue, queued.ID),
-		"/newsletters/" + id.Format(id.Issue, fromTpl.ID),
+		"/newsletters/" + id.Format(id.Issue, fromTpl.ID), "/newsletters/" + id.Format(id.Issue, sentIssue.ID),
 		"/mail-accounts/" + id.Format(id.MailAccount, mailAcct.ID), "/mail-accounts/new", "/mail-accounts/new?connection=new",
 		"/mail-connections/new", "/mail-connections/" + id.Format(id.MailConnection, *mailAcct.ConnectionID), "/reports", "/reports?month=" + thisMonth(t, d.brand),
 		"/media", "/media?brand=" + d.brand.Slug, "/media/new", "/media/" + id.Format(id.Media, m.ID) + "/edit",

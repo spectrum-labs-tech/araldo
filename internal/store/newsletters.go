@@ -434,7 +434,54 @@ func (s *Store) attachIssueParts(ctx context.Context, orgID uuid.UUID, issues []
 		}
 		byID[issueID].Media = append(byID[issueID].Media, mediaID)
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = s.q.Query(ctx, `SELECT issue_id, source, clicks, unique_clicks, as_of, updated_at FROM newsletter_reported_results
+		WHERE org_id = $1 AND issue_id = ANY($2) ORDER BY issue_id, source`, orgID, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var issueID uuid.UUID
+		var r model.ReportedResults
+		if err := rows.Scan(&issueID, &r.Source, &r.Clicks, &r.UniqueClicks, &r.AsOf, &r.UpdatedAt); err != nil {
+			return err
+		}
+		byID[issueID].Reported = append(byID[issueID].Reported, r)
+	}
 	return rows.Err()
+}
+
+// SaveReportedResults stores an issue's results from one source, replacing
+// what that source reported before unless that was counted later. It
+// reports whether anything changed: false for an older count, or the same
+// one again.
+func (s *Store) SaveReportedResults(ctx context.Context, orgID, issueID uuid.UUID, r model.ReportedResults) (bool, error) {
+	tag, err := s.q.Exec(ctx, `INSERT INTO newsletter_reported_results (org_id, issue_id, source, clicks, unique_clicks, as_of)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (org_id, issue_id, source) DO UPDATE SET clicks = EXCLUDED.clicks, unique_clicks = EXCLUDED.unique_clicks,
+			as_of = EXCLUDED.as_of, updated_at = now()
+		WHERE newsletter_reported_results.as_of <= EXCLUDED.as_of
+			AND (newsletter_reported_results.clicks, newsletter_reported_results.unique_clicks, newsletter_reported_results.as_of)
+				IS DISTINCT FROM (EXCLUDED.clicks, EXCLUDED.unique_clicks, EXCLUDED.as_of)`,
+		orgID, issueID, r.Source, r.Clicks, r.UniqueClicks, r.AsOf)
+	if err != nil {
+		return false, mapErr(err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+// DeleteReportedResults removes one source's results from an issue,
+// reporting whether there were any.
+func (s *Store) DeleteReportedResults(ctx context.Context, orgID, issueID uuid.UUID, source string) (bool, error) {
+	tag, err := s.q.Exec(ctx, `DELETE FROM newsletter_reported_results WHERE org_id = $1 AND issue_id = $2 AND source = $3`,
+		orgID, issueID, source)
+	if err != nil {
+		return false, mapErr(err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // SetIssueSchedule sets an issue's status, send time and whether it needs

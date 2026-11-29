@@ -151,8 +151,12 @@ func ViewReport(r *Report) ReportView {
 		v.Newsletters = &ReportNewslettersView{Issues: viewPair(n.Issues), Delivered: viewPair(n.Delivered), Clicks: viewPair(n.Clicks),
 			Unsubscribes: viewPair(n.Unsubscribes), Sent: []ReportIssueView{}}
 		for _, is := range n.Sent {
+			// Its clicks are the sender's own when it reported them
+			// (ADR 0036), as in the totals.
+			res := ViewIssue(is).Results
+			res.Clicks = is.Clicks()
 			v.Newsletters.Sent = append(v.Newsletters.Sent, ReportIssueView{ID: id.Format(id.Issue, is.ID), Subject: is.Subject,
-				SendAt: utc(is.SendAt), Results: ViewIssue(is).Results})
+				SendAt: utc(is.SendAt), Results: res})
 		}
 	}
 	return v

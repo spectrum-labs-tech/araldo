@@ -41,3 +41,4 @@ open a pull request.
 | [0033](0033-single-sign-on.md) | OIDC single sign-on by DNS-verified domain, joining automatically, optionally required | accepted; built |
 | [0034](0034-notifications-and-email.md) | Notifications in the dashboard and by email, with SMTP set by the operator and self-service password reset | accepted; built |
 | [0035](0035-admin-over-the-operator-api.md) | `araldo admin` is a client of the operator API; only bootstrap opens the database | accepted; built |
+| [0036](0036-reported-newsletter-results.md) | A sender can report an issue's clicks from its own tracker, as counts that replace what it reported before | accepted; built |

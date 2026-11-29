@@ -659,9 +659,42 @@ type Issue struct {
 	CreatedByKey    *uuid.UUID
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
-	// Deliveries and Media are filled by reads.
+	// Deliveries, Media and Reported are filled by reads.
 	Deliveries []IssueDelivery
 	Media      []uuid.UUID
+	Reported   []ReportedResults
+}
+
+// Clicks are an issue's clicks: what its sender's own trackers reported
+// (ADR 0036) when any did, since the provider never sees clicks on links
+// it did not redirect; else what its providers reported.
+func (is *Issue) Clicks() int64 {
+	var n int64
+	if len(is.Reported) > 0 {
+		for _, r := range is.Reported {
+			n += r.Clicks
+		}
+		return n
+	}
+	for _, d := range is.Deliveries {
+		n += d.Results.Clicks
+	}
+	return n
+}
+
+// ReportedResults are an issue's results as its sender counted them,
+// through its own link tracker rather than the provider's (ADR 0036):
+// counts only, never anything about a recipient.
+type ReportedResults struct {
+	// Source names the counter, chosen by the sender ("click-server").
+	Source string
+	Clicks int64
+	// UniqueClicks is nil when the source does not count them.
+	UniqueClicks *int64
+	// AsOf is when the source counted; an older count never replaces a
+	// newer one.
+	AsOf      time.Time
+	UpdatedAt time.Time
 }
 
 // DeliveryStatus is where one mail account's copy of an issue stands.

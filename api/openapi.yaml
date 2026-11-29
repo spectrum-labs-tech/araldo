@@ -1747,6 +1747,56 @@ paths:
                   sent: { type: integer }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/newsletters/{id}/reported_results:
+    parameters: [{ $ref: "#/components/parameters/ID" }]
+    post:
+      summary: Report an issue's results from your own tracker
+      description: |
+        For a sender whose links go through its own click tracker, so the
+        provider never sees the clicks (ADR 0036). Each report is one
+        source's current totals for the issue and replaces what that
+        source reported before, so reconciling is sending the totals again:
+        the same counts change nothing, corrected ones replace them, and
+        counts older (`as_of`) than the stored ones are refused (409
+        `results_stale`), so reports arriving out of order never undo a
+        newer one. Only counts are taken; any other field is refused. The
+        issue must have gone out (409 `issue_not_sent`), and takes at most
+        5 sources (409 `too_many_sources`). Needs `newsletters:write`.
+      tags: [Newsletters]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source, clicks, as_of]
+              properties:
+                source: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,39}$", example: click-server, description: Names the counter. }
+                clicks: { type: integer, minimum: 0, description: Total clicks on the issue's links. }
+                unique_clicks: { type: integer, minimum: 0, description: "Distinct clickers, as the source tells them apart; at most clicks." }
+                as_of: { type: string, format: date-time, description: When the source counted; at most 5 minutes ahead of Araldo's clock. }
+      responses:
+        "200":
+          description: The issue, with its reported results.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/newsletters/{id}/reported_results/{source}:
+    parameters:
+      - { $ref: "#/components/parameters/ID" }
+      - { name: source, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Remove a source's results from an issue
+      description: Needs `newsletters:write`.
+      tags: [Newsletters]
+      responses:
+        "200":
+          description: The issue.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/reports:
     get:
       summary: Get a brand's report
@@ -3780,6 +3830,16 @@ components:
         bounces: { type: integer }
         complaints: { type: integer }
 
+    ReportedResults:
+      type: object
+      description: One source's counts for an issue, as the sender's own link tracker counted them. Counts only, never a recipient.
+      properties:
+        source: { type: string, example: click-server }
+        clicks: { type: integer }
+        unique_clicks: { type: integer, nullable: true, description: Null when the source does not count them. }
+        as_of: { type: string, format: date-time, description: When the source counted. }
+        updated_at: { type: string, format: date-time }
+
     IssueDelivery:
       type: object
       properties:
@@ -3821,6 +3881,10 @@ components:
             note: { type: string }
         deliveries: { type: array, items: { $ref: "#/components/schemas/IssueDelivery" } }
         results: { $ref: "#/components/schemas/MailResults" }
+        reported_results:
+          type: array
+          description: Counts the sender's own trackers reported (ADR 0036), apart from the providers' results.
+          items: { $ref: "#/components/schemas/ReportedResults" }
         media: { type: array, items: { type: string }, description: The library images it uses. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

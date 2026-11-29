@@ -82,7 +82,8 @@ func (s *Store) issuesWhere(ctx context.Context, orgID uuid.UUID, where string, 
 
 // Activity is what a window brought: posts with a copy published in it,
 // newsletter issues with a copy sent in it, and those copies' delivered
-// emails and unique clicks as last read.
+// emails and unique clicks as last read (the sender's own clicks, for an
+// issue it reported them for: ADR 0036).
 type Activity struct {
 	PostsPublished int
 	IssuesSent     int
@@ -97,9 +98,13 @@ func (s *Store) Activity(ctx context.Context, orgID uuid.UUID, livemode bool, br
 		(SELECT count(DISTINCT t.post_id) FROM post_targets t JOIN posts p ON p.org_id = t.org_id AND p.id = t.post_id
 			WHERE t.org_id = $1 AND t.livemode = $2 AND ($3::uuid IS NULL OR p.brand_id = $3)
 			AND t.status = 'published' AND t.published_at >= $4),
-		count(DISTINCT d.issue_id), COALESCE(sum(d.delivered), 0), COALESCE(sum(d.clicks), 0)
-		FROM newsletter_deliveries d JOIN newsletter_issues i ON i.org_id = d.org_id AND i.id = d.issue_id
-		WHERE d.org_id = $1 AND i.livemode = $2 AND ($3::uuid IS NULL OR i.brand_id = $3) AND d.status = 'sent' AND d.sent_at >= $4`,
+		count(*), COALESCE(sum(sent.delivered), 0),
+		COALESCE(sum(COALESCE((SELECT sum(r.clicks) FROM newsletter_reported_results r WHERE r.org_id = $1 AND r.issue_id = sent.issue_id),
+			sent.clicks)), 0)
+		FROM (SELECT d.issue_id, sum(d.delivered) AS delivered, sum(d.clicks) AS clicks
+			FROM newsletter_deliveries d JOIN newsletter_issues i ON i.org_id = d.org_id AND i.id = d.issue_id
+			WHERE d.org_id = $1 AND i.livemode = $2 AND ($3::uuid IS NULL OR i.brand_id = $3) AND d.status = 'sent' AND d.sent_at >= $4
+			GROUP BY d.issue_id) sent`,
 		orgID, livemode, brandID, since).Scan(&a.PostsPublished, &a.IssuesSent, &a.Delivered, &a.Clicks)
 	return a, err
 }

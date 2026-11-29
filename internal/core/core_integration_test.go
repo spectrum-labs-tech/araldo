@@ -365,6 +365,9 @@ func TestOtherOrgsSeeNothing(t *testing.T) {
 	_, checks["issue"] = b.s.Issue(ctx, b.owner, issue.ID)
 	_, checks["issue preview"] = b.s.IssuePreview(ctx, b.owner, issue.ID)
 	_, checks["check issue"] = b.s.CheckIssue(ctx, b.owner, issue.ID)
+	_, checks["report issue results"] = b.s.ReportIssueResults(ctx, b.owner, issue.ID, core.ReportResultsInput{Source: "tracker", Clicks: 1,
+		AsOf: time.Now()})
+	_, checks["remove reported results"] = b.s.RemoveReportedResults(ctx, b.owner, issue.ID, "tracker")
 	_, checks["update issue"] = b.s.UpdateIssue(ctx, b.owner, issue.ID, core.IssueInput{Subject: "x", Body: "x"})
 	_, checks["schedule issue"] = b.s.ScheduleIssue(ctx, b.owner, issue.ID, time.Now().Add(time.Hour))
 	_, checks["unschedule issue"] = b.s.UnscheduleIssue(ctx, b.owner, issue.ID)

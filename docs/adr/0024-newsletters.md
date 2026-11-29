@@ -138,7 +138,9 @@ into spam.
     and 30 days after sending): delivered, unique opens, unique clicks,
     unsubscribes, bounces and complaints, per delivery and added up per
     issue. They show next to social engagement and ad spend. Opens are inflated by mail clients that load
-    images on their own, so the dashboard leads with clicks.
+    images on their own, so the dashboard leads with clicks. A sender whose
+    links go through its own click tracker reports that tracker's clicks
+    instead ([ADR 0036](0036-reported-newsletter-results.md)).
 
 ### Deliverability
 

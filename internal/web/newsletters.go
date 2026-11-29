@@ -312,6 +312,15 @@ func (s *Server) deleteMailAccount(c *reqCtx) error {
 
 // issueData is the editor: an issue (nil for a new one), the form, and
 // the brand's accounts with their audiences to choose from.
+// Delivered adds up the issue's delivered emails, for the click rate of
+// what its sender reported.
+func (d issueData) Delivered() int64 {
+	if d.Issue == nil {
+		return 0
+	}
+	return sumResults(d.Issue).Delivered
+}
+
 type issueData struct {
 	Issue    *model.Issue
 	Brand    *model.Brand

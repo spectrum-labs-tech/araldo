@@ -112,6 +112,8 @@ func (h *Handler) routes() {
 	h.handle("POST /v1/newsletters/{id}/approve", h.reviewIssue(true))
 	h.handle("POST /v1/newsletters/{id}/reject", h.reviewIssue(false))
 	h.handle("POST /v1/newsletters/{id}/test", h.testIssue)
+	h.handle("POST /v1/newsletters/{id}/reported_results", h.reportIssueResults)
+	h.handle("DELETE /v1/newsletters/{id}/reported_results/{source}", h.removeReportedResults)
 
 	h.handle("GET /v1/reports", h.report, "brand", "month", "since", "until")
 

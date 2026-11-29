@@ -530,3 +530,46 @@ func (h *Handler) listMailConnectionAudiences(w http.ResponseWriter, r *http.Req
 	ok(w, http.StatusOK, list{Object: "list", Data: core.ViewAudiences(as), URL: "/v1/mail_connections/" + r.PathValue("id") + "/audiences"})
 	return nil
 }
+
+// reportIssueResults stores a source's own counts for an issue (ADR 0036).
+func (h *Handler) reportIssueResults(w http.ResponseWriter, r *http.Request) error {
+	iid, err := pathID(r, id.Issue, "newsletter issue")
+	if err != nil {
+		return err
+	}
+	var body struct {
+		Source       string     `json:"source"`
+		Clicks       *int64     `json:"clicks"`
+		UniqueClicks *int64     `json:"unique_clicks"`
+		AsOf         *time.Time `json:"as_of"`
+	}
+	if err := decode(r, &body); err != nil {
+		return err
+	}
+	if body.Clicks == nil {
+		return apperr.Invalid("parameter_missing", "clicks", "clicks is the source's total clicks for the issue.")
+	}
+	if body.AsOf == nil {
+		return apperr.Invalid("parameter_missing", "as_of", "as_of is when the source counted.")
+	}
+	is, err := h.svc.ReportIssueResults(r.Context(), actor(r), iid, core.ReportResultsInput{Source: body.Source, Clicks: *body.Clicks,
+		UniqueClicks: body.UniqueClicks, AsOf: *body.AsOf})
+	if err != nil {
+		return err
+	}
+	ok(w, http.StatusOK, core.ViewIssue(is))
+	return nil
+}
+
+func (h *Handler) removeReportedResults(w http.ResponseWriter, r *http.Request) error {
+	iid, err := pathID(r, id.Issue, "newsletter issue")
+	if err != nil {
+		return err
+	}
+	is, err := h.svc.RemoveReportedResults(r.Context(), actor(r), iid, r.PathValue("source"))
+	if err != nil {
+		return err
+	}
+	ok(w, http.StatusOK, core.ViewIssue(is))
+	return nil
+}

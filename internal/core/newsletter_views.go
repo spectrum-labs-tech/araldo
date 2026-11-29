@@ -151,6 +151,15 @@ type IssueDeliveryView struct {
 	ReadAt      *time.Time      `json:"results_read_at"`
 }
 
+// ReportedResultsView is one source's counts for an issue (ADR 0036).
+type ReportedResultsView struct {
+	Source       string    `json:"source"`
+	Clicks       int64     `json:"clicks"`
+	UniqueClicks *int64    `json:"unique_clicks"`
+	AsOf         time.Time `json:"as_of"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 // IssueView is a newsletter issue in the API.
 type IssueView struct {
 	ID          string `json:"id"`
@@ -170,9 +179,12 @@ type IssueView struct {
 	Approval        ApprovalView        `json:"approval"`
 	Deliveries      []IssueDeliveryView `json:"deliveries"`
 	Results         MailResultsView     `json:"results"`
-	Media           []string            `json:"media"`
-	CreatedAt       time.Time           `json:"created_at"`
-	UpdatedAt       time.Time           `json:"updated_at"`
+	// Reported are the counts the sender's own trackers reported
+	// (ADR 0036), kept apart from the providers' results.
+	Reported  []ReportedResultsView `json:"reported_results"`
+	Media     []string              `json:"media"`
+	CreatedAt time.Time             `json:"created_at"`
+	UpdatedAt time.Time             `json:"updated_at"`
 }
 
 // ViewIssue renders an issue; its results add up its deliveries'.
@@ -213,6 +225,11 @@ func ViewIssue(is *model.Issue) IssueView {
 		total.Complaints += r.Complaints
 	}
 	v.Results = viewMailResults(total)
+	v.Reported = make([]ReportedResultsView, 0, len(is.Reported))
+	for _, r := range is.Reported {
+		v.Reported = append(v.Reported, ReportedResultsView{Source: r.Source, Clicks: r.Clicks, UniqueClicks: r.UniqueClicks,
+			AsOf: r.AsOf.UTC(), UpdatedAt: r.UpdatedAt.UTC()})
+	}
 	for _, m := range is.Media {
 		v.Media = append(v.Media, id.Format(id.Media, m))
 	}

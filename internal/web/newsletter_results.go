@@ -88,16 +88,17 @@ func sentAt(is *model.Issue) *time.Time {
 	return first
 }
 
-// sumResults adds up an issue's deliveries' results.
+// sumResults adds up an issue's deliveries' results; its clicks are the
+// sender's own counts when it reported any (ADR 0036).
 func sumResults(is *model.Issue) model.MailResults {
 	var r model.MailResults
 	for _, d := range is.Deliveries {
 		r.Recipients += d.Results.Recipients
 		r.Delivered += d.Results.Delivered
 		r.Opens += d.Results.Opens
-		r.Clicks += d.Results.Clicks
 		r.Unsubscribes += d.Results.Unsubscribes
 	}
+	r.Clicks = is.Clicks()
 	return r
 }
 

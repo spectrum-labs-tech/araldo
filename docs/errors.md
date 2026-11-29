@@ -372,6 +372,16 @@ with another page), shown on the ad account and retried later.
   approved or rejected.
 - **handoff_in_progress** (409): the issue is being handed to its
   providers right now; retry in a minute.
+- **issue_not_ready** (422): scheduling or approving was refused because a
+  provider says the issue would fail at hand-off (a sender to connect
+  again, a refused key, an audience gone); `errors` lists each problem.
+- **issue_not_sent** (409): results can be reported only for an issue that
+  has gone out.
+- **results_stale** (409): the source already reported counts as of a
+  later moment than this report's `as_of`; nothing changed. Send current
+  totals with the time they were counted.
+- **too_many_sources** (409): an issue takes reported results from at most
+  5 sources; remove one first.
 - **brand_required**, **days_invalid**, **count_invalid**: a top posts
   block names its brand, looks back 1 to 90 days and takes 1 to 10 posts.
 - **no_top_posts**: none of the brand's posts from that period has

@@ -505,4 +505,27 @@ func TestNewsletterResultsTrend(t *testing.T) {
 			t.Errorf("%s: %s", path, issue)
 		}
 	}
+
+	// The sender reports its own tracker's clicks for the newest issue:
+	// they replace the provider's 2, here and on the issue's page.
+	issues, _, err := d.s.Issues(ctx, d.owner, core.IssueFilter{BrandID: &d.brand.ID, Query: "Deals 2"}, core.Page{Limit: 1})
+	if err != nil || len(issues) != 1 {
+		t.Fatalf("finding Deals 2: %v", err)
+	}
+	if _, err := d.s.ReportIssueResults(ctx, d.owner, issues[0].ID, core.ReportResultsInput{Source: "click-server", Clicks: 6,
+		AsOf: time.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(list); !strings.Contains(got, "31.6%") {
+		t.Errorf("the click rate with the reported clicks (6 of 19):\n%s", got)
+	}
+	page := get("/newsletters/" + id.Format(id.Issue, issues[0].ID))
+	for _, want := range []string{"Clicks you reported", "<code>click-server</code>", "6 <span class=\"text-muted\">(54.5%)</span>"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the issue's page lacks %q", want)
+		}
+	}
+	for _, issue := range a11yIssues(page, true) {
+		t.Errorf("issue page: %s", issue)
+	}
 }

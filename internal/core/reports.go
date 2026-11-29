@@ -332,9 +332,9 @@ func (s *Service) reportNewsletters(ctx context.Context, a Actor, r *Report) err
 		for _, is := range issues {
 			for _, d := range is.Deliveries {
 				res.Delivered += d.Results.Delivered
-				res.Clicks += d.Results.Clicks
 				res.Unsubscribes += d.Results.Unsubscribes
 			}
+			res.Clicks += is.Clicks()
 		}
 		if i == 0 {
 			n.Sent = issues

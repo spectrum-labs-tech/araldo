@@ -104,6 +104,13 @@ func TestLoadTransit(t *testing.T) {
 			env:  map[string]string{"ARALDO_TRANSIT_ADDR": "http://bao:8200", "ARALDO_TRANSIT_ROLE": "araldo"},
 			want: "ARALDO_TRANSIT_KEY",
 		},
+		"a CA over https": {
+			env: map[string]string{"ARALDO_TRANSIT_ADDR": "https://bao:8200", "ARALDO_TRANSIT_KEY": "araldo", "ARALDO_TRANSIT_TOKEN": "t", "ARALDO_TRANSIT_CA": "-----BEGIN CERTIFICATE-----"},
+		},
+		"a CA over http": {
+			env:  map[string]string{"ARALDO_TRANSIT_ADDR": "http://bao:8200", "ARALDO_TRANSIT_KEY": "araldo", "ARALDO_TRANSIT_TOKEN": "t", "ARALDO_TRANSIT_CA": "-----BEGIN CERTIFICATE-----"},
+			want: "https",
+		},
 		"no way to log in": {
 			env:  map[string]string{"ARALDO_TRANSIT_ADDR": "http://bao:8200", "ARALDO_TRANSIT_KEY": "araldo"},
 			want: "ARALDO_TRANSIT_ROLE",
@@ -111,7 +118,7 @@ func TestLoadTransit(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			for _, k := range []string{"ARALDO_TRANSIT_ADDR", "ARALDO_TRANSIT_KEY", "ARALDO_TRANSIT_TOKEN", "ARALDO_TRANSIT_TOKEN_FILE", "ARALDO_TRANSIT_ROLE"} {
+			for _, k := range []string{"ARALDO_TRANSIT_ADDR", "ARALDO_TRANSIT_KEY", "ARALDO_TRANSIT_TOKEN", "ARALDO_TRANSIT_TOKEN_FILE", "ARALDO_TRANSIT_ROLE", "ARALDO_TRANSIT_CA", "ARALDO_TRANSIT_CA_FILE"} {
 				t.Setenv(k, tt.env[k])
 			}
 			c, err := Load()

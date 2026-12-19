@@ -7,6 +7,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -45,6 +47,12 @@ type TransitConfig struct {
 	// DefaultServiceAccountTokenFile). It is read at every login, since
 	// Kubernetes rotates it.
 	JWTFile string
+	// CA is the PEM certificates of the authorities that may sign the
+	// server's certificate. When set they are the only ones trusted, in
+	// place of the system's: a server with a private authority is reached
+	// over TLS without trusting that authority for anything else, and no
+	// public authority can stand in for it. Ignored when HTTP is set.
+	CA string
 	// HTTP is the client (default: one with a 30-second timeout).
 	HTTP *http.Client
 }
@@ -84,6 +92,15 @@ func NewTransit(cfg TransitConfig) (*Transit, error) {
 	client := cfg.HTTP
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
+		if cfg.CA != "" {
+			roots := x509.NewCertPool()
+			if !roots.AppendCertsFromPEM([]byte(cfg.CA)) {
+				return nil, errors.New("keyring: the Transit CA holds no PEM certificate")
+			}
+			tr := http.DefaultTransport.(*http.Transport).Clone()
+			tr.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
+			client.Transport = tr
+		}
 	}
 	return &Transit{cfg: cfg, http: client, now: time.Now, token: cfg.Token}, nil
 }

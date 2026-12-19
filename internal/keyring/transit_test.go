@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -37,6 +38,13 @@ type fakeBao struct {
 
 func newFakeBao(t *testing.T) (*fakeBao, *httptest.Server) {
 	t.Helper()
+	return startFakeBao(t, httptest.NewServer)
+}
+
+// startFakeBao serves a fakeBao from the server start makes
+// (httptest.NewServer, or NewTLSServer for one behind TLS).
+func startFakeBao(t *testing.T, start func(http.Handler) *httptest.Server) (*fakeBao, *httptest.Server) {
+	t.Helper()
 	key := make([]byte, keySize)
 	if _, err := rand.Read(key); err != nil {
 		t.Fatal(err)
@@ -46,7 +54,7 @@ func newFakeBao(t *testing.T) (*fakeBao, *httptest.Server) {
 		t.Fatal(err)
 	}
 	f := &fakeBao{t: t, aead: aead, tokens: map[string]bool{"static": true}}
-	srv := httptest.NewServer(http.HandlerFunc(f.serve))
+	srv := start(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
 	return f, srv
 }
@@ -157,6 +165,41 @@ func TestTransitWrapsAndBindsDataKeys(t *testing.T) {
 		if _, err := tr.Unwrap(t.Context(), wrapped, other); !errors.Is(err, ErrDecrypt) {
 			t.Fatalf("%s: Unwrap = %v, want ErrDecrypt", name, err)
 		}
+	}
+}
+
+// A server with a private authority is reached only when that authority is
+// the configured CA: the system's authorities do not vouch for it, and a
+// CA that is not PEM is refused when the key is built.
+func TestTransitTrustsOnlyTheConfiguredCA(t *testing.T) {
+	t.Parallel()
+	_, srv := startFakeBao(t, httptest.NewTLSServer)
+	ca := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}))
+	aad := wrapAAD(uuid.New(), 1)
+	dek := []byte("0123456789abcdef0123456789abcdef")
+
+	pinned, err := NewTransit(TransitConfig{Addr: srv.URL, Key: "araldo-master", Token: "static", CA: ca})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped, err := pinned.Wrap(t.Context(), dek, aad)
+	if err != nil {
+		t.Fatalf("Wrap with the server's CA: %v", err)
+	}
+	if got, err := pinned.Unwrap(t.Context(), wrapped, aad); err != nil || !bytes.Equal(got, dek) {
+		t.Fatalf("Unwrap = %q, %v", got, err)
+	}
+
+	unpinned, err := NewTransit(TransitConfig{Addr: srv.URL, Key: "araldo-master", Token: "static"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unpinned.Wrap(t.Context(), dek, aad); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("Wrap without the CA = %v, want ErrUnavailable", err)
+	}
+
+	if _, err := NewTransit(TransitConfig{Addr: srv.URL, Key: "araldo-master", Token: "static", CA: "not a certificate"}); err == nil {
+		t.Fatal("NewTransit accepted a CA with no certificate")
 	}
 }
 

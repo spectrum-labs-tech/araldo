@@ -36,8 +36,12 @@ config:
 # JWT auth); without one, put ARALDO_TRANSIT_TOKEN in existingSecret.
 transit:
   enabled: false
-  # The server, e.g. http://openbao.openbao.svc:8200.
+  # The server, e.g. https://openbao.openbao.svc:8200.
   addr: ""
+  # For a server whose certificate a private authority signed: that authority's certificate(s), PEM.
+  # They replace the system's authorities for this server only. A certificate is public, so it
+  # belongs here rather than in a Secret. Needs an https addr.
+  caCert: ""
   # The Transit key's name, and the engine's mount.
   key: ""
   mount: transit

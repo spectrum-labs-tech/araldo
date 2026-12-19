@@ -12,6 +12,7 @@ Everything comes from environment variables.
 | `ARALDO_TRANSIT_TOKEN` | with Transit | A token that can encrypt and decrypt with the key. Or `ARALDO_TRANSIT_TOKEN_FILE`, or log in with a role instead. |
 | `ARALDO_TRANSIT_ROLE` | with Transit | Log in through the Kubernetes or JWT auth method as this role, with the pod's ServiceAccount token (`ARALDO_TRANSIT_JWT_FILE`; default the standard path). `ARALDO_TRANSIT_AUTH_PATH` is the method's mount, default `kubernetes`. |
 | `ARALDO_TRANSIT_MOUNT` | | The Transit engine's mount, default `transit`. |
+| `ARALDO_TRANSIT_CA` | | PEM certificates of the authority that signed the Transit server's certificate, when it is a private one. Or `ARALDO_TRANSIT_CA_FILE`. They replace the system's authorities for this server only, and need an `https` address. |
 | `ARALDO_BASE_URL` | yes | The public URL, e.g. `https://araldo.example.com`. |
 | `ARALDO_LISTEN` | | HTTP address, default `:8080`. |
 | `ARALDO_AUTO_MIGRATE` | | Migrate at startup, default `true`. The Helm chart sets it to `false` and migrates in a hook instead (see Kubernetes). |
@@ -113,6 +114,17 @@ whose policy allows `update` on `<mount>/encrypt/<key>` and
 `<mount>/decrypt/<key>`, nothing else. In Kubernetes, bind the role to the
 pods' own ServiceAccount (the chart's `serviceAccount.create`) and to an
 audience (`transit.audience`), so no other workload's token works.
+
+A wrap request carries a raw data key, so serve Transit over TLS unless it
+shares a host or a private network with Araldo. When a private authority
+signed its certificate, give Araldo that authority's certificate
+(`ARALDO_TRANSIT_CA`, the chart's `transit.caCert`): Araldo then trusts
+only it for Transit, and nothing else Araldo calls trusts it at all.
+
+Araldo calls Transit once for each data key a process has not used in the
+last ten minutes, so the load is small, but every publish waits on it when
+it does. Run Transit close to Araldo, and on something whose outages you
+would accept as Araldo's own.
 
 To move an install from a local key to Transit:
 

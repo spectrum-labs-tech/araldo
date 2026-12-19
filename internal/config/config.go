@@ -102,6 +102,9 @@ type Transit struct {
 	Role     string // ARALDO_TRANSIT_ROLE, for Kubernetes (or JWT) auth
 	AuthPath string // ARALDO_TRANSIT_AUTH_PATH (default kubernetes)
 	JWTFile  string // ARALDO_TRANSIT_JWT_FILE (default the ServiceAccount token)
+	// CA is ARALDO_TRANSIT_CA, or read from ARALDO_TRANSIT_CA_FILE: PEM
+	// certificates that replace the system's authorities for this server.
+	CA string
 }
 
 // S3 is an S3-compatible bucket (ARALDO_S3_*).
@@ -128,6 +131,7 @@ func Load() (Config, error) {
 			Role:     os.Getenv("ARALDO_TRANSIT_ROLE"),
 			AuthPath: os.Getenv("ARALDO_TRANSIT_AUTH_PATH"),
 			JWTFile:  os.Getenv("ARALDO_TRANSIT_JWT_FILE"),
+			CA:       os.Getenv("ARALDO_TRANSIT_CA"),
 		},
 		BaseURL:        strings.TrimRight(cmp.Or(os.Getenv("ARALDO_BASE_URL"), "http://localhost:8080"), "/"),
 		SignupURL:      os.Getenv("ARALDO_SIGNUP_URL"),
@@ -193,6 +197,13 @@ func Load() (Config, error) {
 		}
 		c.Transit.Token = strings.TrimSpace(string(b))
 	}
+	if f := os.Getenv("ARALDO_TRANSIT_CA_FILE"); f != "" && c.Transit.CA == "" {
+		b, err := os.ReadFile(f) //nolint:gosec // G304: the operator chooses this path
+		if err != nil {
+			errs = append(errs, fmt.Errorf("ARALDO_TRANSIT_CA_FILE: %w", err))
+		}
+		c.Transit.CA = string(b)
+	}
 	if v := os.Getenv("ARALDO_SMTP_PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 65535 {
 			errs = append(errs, fmt.Errorf("ARALDO_SMTP_PORT %q is not a port", v))
@@ -231,6 +242,11 @@ func Load() (Config, error) {
 		}
 		if t.Token == "" && t.Role == "" {
 			errs = append(errs, errors.New("Transit needs ARALDO_TRANSIT_TOKEN (or _FILE) or ARALDO_TRANSIT_ROLE"))
+		}
+		// A CA that nothing would check is a mistake, not a setting: over
+		// http the data keys would cross in the clear all the same.
+		if t.CA != "" && !strings.HasPrefix(t.Addr, "https://") {
+			errs = append(errs, errors.New("ARALDO_TRANSIT_CA (or _FILE) needs an https ARALDO_TRANSIT_ADDR"))
 		}
 	}
 	if c.ProxySignIn, err = origins(os.Getenv("ARALDO_PROXY_SIGN_IN")); err != nil {

@@ -260,7 +260,7 @@ func masterKeys(cfg config.Config) (*keyring.MasterKeys, error) {
 	t := cfg.Transit
 	transit, err := keyring.NewTransit(keyring.TransitConfig{
 		Addr: t.Addr, Mount: t.Mount, Key: t.Key, Token: t.Token,
-		Role: t.Role, AuthPath: t.AuthPath, JWTFile: t.JWTFile,
+		Role: t.Role, AuthPath: t.AuthPath, JWTFile: t.JWTFile, CA: t.CA,
 	})
 	if err != nil {
 		return nil, err

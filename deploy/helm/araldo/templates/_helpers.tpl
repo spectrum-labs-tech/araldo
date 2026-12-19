@@ -111,6 +111,10 @@ securityContext:
   value: {{ required "transit.key is required" .key | quote }}
 - name: ARALDO_TRANSIT_MOUNT
   value: {{ .mount | quote }}
+{{- if .caCert }}
+- name: ARALDO_TRANSIT_CA
+  value: {{ .caCert | quote }}
+{{- end }}
 {{- if .role }}
 - name: ARALDO_TRANSIT_ROLE
   value: {{ .role | quote }}

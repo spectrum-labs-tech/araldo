@@ -1,6 +1,6 @@
 module github.com/spectrum-labs-tech/araldo
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0
@@ -22,9 +22,9 @@ require (
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/sdk/metric v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.38.0
 	gopkg.in/yaml.v3 v3.0.1
 	rsc.io/qr v0.2.0
